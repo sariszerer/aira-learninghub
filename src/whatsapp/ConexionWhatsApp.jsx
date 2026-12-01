@@ -171,11 +171,6 @@ export default function ConexionWhatsApp() {
             <li>Escanea el QR de esta pantalla. Si prefieres, toca <b>Vincular con el número de teléfono</b> y escribe el código.</li>
             <li>Cuando diga <b>Conectado</b>, pulsa <b>Enviarme una prueba</b> (llega al teléfono de tu ficha).</li>
           </ol>
-          <div style={{ fontSize: 12, color: T.inkFaint, marginTop: 12, lineHeight: 1.55 }}>
-            El sistema solo lee los mensajes del equipo (personas con teléfono en su ficha y que aceptaron
-            los avisos). Lo que escriben las familias no se guarda. Mantén el teléfono con internet:
-            si pasa más de 14 días sin conexión, WhatsApp cierra la sesión vinculada.
-          </div>
         </Card>
       </div>
     </>
