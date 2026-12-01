@@ -18,6 +18,11 @@ import RolesList from "./team/RolesList.jsx";
 import RoleEditor from "./team/RoleEditor.jsx";
 import GabinetePanel from "./gabinete/GabinetePanel.jsx";
 import EscuelaDetalle from "./gabinete/EscuelaDetalle.jsx";
+import ConexionWhatsApp from "./whatsapp/ConexionWhatsApp.jsx";
+import CumplimientoPanel from "./agentes/CumplimientoPanel.jsx";
+import SugerenciasPanel from "./agentes/SugerenciasPanel.jsx";
+import OportunidadesPanel from "./agentes/OportunidadesPanel.jsx";
+import ContenidoPanel from "./agentes/ContenidoPanel.jsx";
 import FirmaConsentimientoPublic from "./consent/FirmaConsentimientoPublic.jsx";
 import EstablecerContrasena from "./EstablecerContrasena.jsx";
 import { esEnlaceDeContrasena } from "./lib/contrasena.js";
@@ -247,6 +252,23 @@ export default function App() {
         } />
         <Route path="/roles/:roleId" element={
           can(currentUser, "role:manage") ? <RoleEditor /> : <Navigate to="/" replace />
+        } />
+
+        {/* Agentes. Cada pantalla exige el permiso que la habilita en el menu. */}
+        <Route path="/whatsapp" element={
+          can(currentUser, "whatsapp:manage") ? <ConexionWhatsApp /> : <Navigate to="/" replace />
+        } />
+        <Route path="/cumplimiento" element={
+          can(currentUser, "reminders:manage") ? <CumplimientoPanel /> : <Navigate to="/" replace />
+        } />
+        <Route path="/sugerencias" element={
+          can(currentUser, "suggestion:generate") ? <SugerenciasPanel /> : <Navigate to="/" replace />
+        } />
+        <Route path="/oportunidades" element={
+          can(currentUser, "opportunity:manage") ? <OportunidadesPanel /> : <Navigate to="/" replace />
+        } />
+        <Route path="/contenido" element={
+          can(currentUser, "content:manage") ? <ContenidoPanel /> : <Navigate to="/" replace />
         } />
 
         <Route path="*" element={<Navigate to="/" replace />} />

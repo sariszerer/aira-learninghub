@@ -1,0 +1,28 @@
+# supabase/functions/
+
+Edge Functions de AIRA (Deno). Se despliegan con la CLI de Supabase, que empaqueta `_shared/`.
+
+## Funciones
+- `calendario/` — agenda del centro para el navegador (`calendar:view`). Lee Google con la cuenta de servicio.
+- `crear-especialista/`, `cambiar-correo/`, `enviar-invitacion/` — altas y accesos del equipo (service_role).
+- `whatsapp/` — webhook de WhatsApp QR, sin verify_jwt, autenticado por la cabecera `x-aira-token`. Solo guarda mensajes del equipo; lo de las familias se descarta.
+- `whatsapp-conexion/` — QR, código de vinculación, estado, desconexión y prueba (`whatsapp:manage`).
+- `recordatorios/` — agente de cumplimiento: agenda contra sesiones registradas, avisos en 3 niveles. Lo llaman pg_cron (`x-aira-cron`) o el panel (`reminders:manage`).
+- `sugerencias/` — sugerencias clínicas de IA por paciente (`suggestion:generate` + `can_see_child`). Seudonimiza antes de enviar.
+- `oportunidades/` — búsqueda web de oportunidades de RR. PP. en segundo plano (`opportunity:manage` o cron).
+- `contenido/` — análisis y adaptación de Good Inside y Conscious Discipline en la voz de AIRA (`content:manage`), en segundo plano.
+
+## _shared/
+- `http.ts` — CORS, `json`, `servir`, `exigirPermiso` (sesión + `has_perm`), `clienteServicio`, `esCron`, `enSegundoPlano`.
+- `whatsappQr.ts` — cliente del servidor de WhatsApp QR de AIRA (ionos2). Usa el token de la instancia, no la llave maestra.
+- `telefono.ts` — normaliza números y remitentes de WhatsApp (puro, probado).
+- `cumplimiento.ts` — lee títulos «Niño - Terapeuta», detecta sesiones sin registrar, niveles y mensajes (puro, probado).
+- `seudonimo.ts` — quita nombres de un texto antes de mandarlo a la IA (puro, probado).
+- `google.ts` — token de la cuenta de servicio y lectura del calendario.
+- `claude.ts` — Claude Opus 5.5; entrega por herramienta con esquema estricto; búsqueda y lectura web opcionales.
+- `canales.ts` — correo (Resend) y llamada (Twilio). Se activan solos al poner sus secretos.
+
+## Secretos
+`WHATSAPP_QR_TOKEN`, `WHATSAPP_QR_WEBHOOK_TOKEN`, `AIRA_CRON_TOKEN`, `ANTHROPIC_API_KEY`, `GOOGLE_SERVICE_ACCOUNT_JSON`. Opcionales: `RESEND_API_KEY` + `CORREO_REMITENTE`, `TWILIO_ACCOUNT_SID` + `TWILIO_AUTH_TOKEN` + `TWILIO_NUMERO`.
+
+Las pruebas de `_shared/*.test.ts` corren con vitest junto al resto (`npm test`).
