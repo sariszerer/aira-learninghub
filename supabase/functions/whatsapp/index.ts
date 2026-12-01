@@ -1,135 +1,109 @@
-// Webhook de WhatsApp.
+// Webhook de WhatsApp QR.
 //
-// Meta necesita una URL pública a la que llamar: una vez para comprobar que es
-// nuestra (GET con un desafío), y después cada vez que una terapeuta responde
-// o cambia el estado de un mensaje (POST).
+// El servidor de WhatsApp QR llama aquí por cada mensaje que entra al +507 6560-9158 y por cada
+// cambio de conexión. Ese número es el WhatsApp del centro: lo usan también las
+// familias. Por eso la regla central de esta función es DESCARTAR: solo se
+// guarda lo que escribe alguien del equipo (su teléfono está en users y aceptó
+// los avisos). Un mensaje de una madre no se guarda, ni crudo ni resumido —
+// no es asunto de este sistema y es dato personal de un tercero.
 //
-// Va sin verify_jwt. Es obligatorio: Meta no manda un token de Supabase, manda
-// lo suyo. Eso significa que CUALQUIERA puede llamar a esta URL, así que la
-// autenticidad no la da el acceso sino la firma: cada POST viene con un HMAC
-// del cuerpo hecho con el App Secret, y aquí se recalcula y se compara. Sin esa
-// comprobación, cualquiera podría inventarse respuestas de las terapeutas.
-
-import { createClient } from "jsr:@supabase/supabase-js@2";
-
-const VERIFY_TOKEN = Deno.env.get("WHATSAPP_VERIFY_TOKEN") ?? "";
-const APP_SECRET = Deno.env.get("WHATSAPP_APP_SECRET") ?? "";
-
-const cabeceras = { "content-type": "application/json" };
-
-// Comparación en tiempo constante.
+// Va sin verify_jwt: el servidor de WhatsApp QR no tiene token de Supabase. La autenticidad la
+// da la cabecera x-aira-token, que se configuró en la instancia "aira" y solo
+// conocen el servidor y esta función. Sin ella cualquiera podría inventarse
+// respuestas de las terapeutas.
 //
-// Un `===` sobre cadenas sale en cuanto encuentra el primer byte distinto, y
-// ese tiempo se puede medir para ir adivinando la firma byte a byte. Con
-// firmas HMAC es un ataque conocido, no una paranoia teórica.
-function igualesEnTiempoConstante(a: string, b: string): boolean {
-  if (a.length !== b.length) return false;
-  let diferencia = 0;
-  for (let i = 0; i < a.length; i++) diferencia |= a.charCodeAt(i) ^ b.charCodeAt(i);
-  return diferencia === 0;
+// (Antes esta función era el webhook de la API oficial de Meta. Se reemplazó al
+// pasar a WhatsApp QR: la app de Meta nunca llegó a verificar el webhook.)
+
+import { clienteServicio } from "../_shared/http.ts";
+import { numeroDelAviso, numeroWhatsApp, textoDelMensaje } from "../_shared/telefono.ts";
+
+const TOKEN = Deno.env.get("WHATSAPP_QR_WEBHOOK_TOKEN") ?? "";
+
+// Comparación en tiempo constante: un === sale en el primer byte distinto y
+// ese tiempo se puede medir para adivinar el token.
+function iguales(a: string, b: string) {
+  if (!a || a.length !== b.length) return false;
+  let d = 0;
+  for (let i = 0; i < a.length; i++) d |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  return d === 0;
 }
 
-async function firmaValida(cuerpo: string, cabecera: string | null): Promise<boolean> {
-  if (!APP_SECRET) return false;          // sin secreto no se valida nada: se rechaza
-  if (!cabecera?.startsWith("sha256=")) return false;
-
-  const clave = await crypto.subtle.importKey(
-    "raw",
-    new TextEncoder().encode(APP_SECRET),
-    { name: "HMAC", hash: "SHA-256" },
-    false,
-    ["sign"],
-  );
-  const firma = await crypto.subtle.sign("HMAC", clave, new TextEncoder().encode(cuerpo));
-  const esperada = [...new Uint8Array(firma)]
-    .map((b) => b.toString(16).padStart(2, "0"))
-    .join("");
-  return igualesEnTiempoConstante(esperada, cabecera.slice("sha256=".length));
-}
+const ok = (n = 0) => new Response(JSON.stringify({ guardados: n }), {
+  headers: { "content-type": "application/json" },
+});
 
 Deno.serve(async (req) => {
-  const url = new URL(req.url);
-
-  // ── El apretón de manos de Meta ─────────────────────────────────────────
-  // Solo ocurre al guardar la URL en el panel. Devuelve el desafío tal cual,
-  // como texto plano: si va con comillas de JSON, Meta lo da por fallido.
-  if (req.method === "GET") {
-    const modo = url.searchParams.get("hub.mode");
-    const token = url.searchParams.get("hub.verify_token");
-    const desafio = url.searchParams.get("hub.challenge");
-
-    if (modo === "subscribe" && token && VERIFY_TOKEN && igualesEnTiempoConstante(token, VERIFY_TOKEN)) {
-      return new Response(desafio ?? "", { headers: { "content-type": "text/plain" } });
-    }
+  if (req.method !== "POST") return new Response("Method not allowed", { status: 405 });
+  if (!TOKEN || !iguales(req.headers.get("x-aira-token") ?? "", TOKEN)) {
     return new Response("Forbidden", { status: 403 });
   }
 
-  if (req.method !== "POST") {
-    return new Response("Method not allowed", { status: 405 });
+  const aviso = await req.json().catch(() => null);
+  if (!aviso) return new Response("Bad request", { status: 400 });
+
+  const evento = String(aviso.event ?? "").toLowerCase().replace("_", ".");
+  const sb = clienteServicio();
+
+  // ── Conexión ────────────────────────────────────────────────────────────
+  // Se guarda para que la pantalla de conexión y quien revise sepan cuándo se
+  // cayó y por qué (p. ej. el teléfono cerró la sesión desde Dispositivos
+  // vinculados).
+  if (evento === "connection.update") {
+    const { error } = await sb.from("whatsapp_eventos").insert({
+      tipo: "conexion",
+      texto: aviso.data?.state ?? null,
+      crudo: { state: aviso.data?.state, statusReason: aviso.data?.statusReason },
+    });
+    if (error) console.error("No se pudo guardar el cambio de conexión:", error.message);
+    return ok(error ? 0 : 1);
   }
 
-  // El cuerpo se lee como TEXTO y la firma se calcula sobre ese texto exacto.
-  // Pasarlo antes por JSON.parse y volver a serializar cambia espacios y orden
-  // de claves, y la firma deja de cuadrar aunque el mensaje sea legítimo.
-  const crudo = await req.text();
+  if (evento !== "messages.upsert") return ok();
 
-  if (!await firmaValida(crudo, req.headers.get("x-hub-signature-256"))) {
-    console.error("Firma inválida o ausente: se descarta el aviso.");
-    return new Response("Forbidden", { status: 403 });
+  const data = aviso.data ?? {};
+  // Lo que se envía desde el propio número (los avisos del sistema, o lo que el
+  // centro escribe a mano desde el teléfono) también llega como upsert.
+  if (data.key?.fromMe) return ok();
+
+  const numero = numeroDelAviso(data);
+  if (!numero) return ok();
+
+  // ¿Es alguien del equipo? Se comparan números normalizados: en la ficha el
+  // teléfono está escrito como cada quien lo escribió.
+  const { data: equipo, error: errEquipo } = await sb
+    .from("users")
+    .select("id, telefono")
+    .not("telefono", "is", null)
+    .eq("whatsapp_opt_in", true);
+  if (errEquipo) {
+    console.error("No se pudo leer el equipo:", errEquipo.message);
+    return ok();
   }
+  const persona = (equipo ?? []).find((u) => numeroWhatsApp(u.telefono) === numero);
+  if (!persona) return ok(); // familia u otro: se descarta sin guardar nada
 
-  let aviso: any;
-  try {
-    aviso = JSON.parse(crudo);
-  } catch {
-    return new Response("Bad request", { status: 400 });
-  }
+  const texto = textoDelMensaje(data.message);
+  const { error } = await sb.from("whatsapp_eventos").insert({
+    tipo: "mensaje",
+    wa_id: numero,
+    user_id: persona.id,
+    mensaje_id: data.key?.id ?? null,
+    texto,
+    // Solo el mensaje, no el aviso entero: el aviso trae datos de la instancia
+    // que no hacen falta aquí.
+    crudo: { key: data.key, messageType: data.messageType, messageTimestamp: data.messageTimestamp, message: data.message },
+  });
+  if (error) console.error("No se pudo guardar el mensaje:", error.message);
 
-  const supabase = createClient(
-    Deno.env.get("SUPABASE_URL")!,
-    Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!,
-  );
+  // La respuesta queda junto a sus recordatorios de la última semana para que
+  // dirección la lea en el panel ("ya lo subí", "el niño no vino"…). No frena
+  // la escalada: lo que la frena es que la sesión aparezca registrada.
+  await sb.from("recordatorios")
+    .update({ respondido_at: new Date().toISOString(), respuesta: texto })
+    .eq("specialist_id", persona.id)
+    .is("respondido_at", null)
+    .gte("created_at", new Date(Date.now() - 7 * 86_400_000).toISOString());
 
-  // Se guarda el aviso entero y crudo, y la lectura se hace después.
-  //
-  // Es a propósito: el formato de Meta cambia y trae campos que hoy no se usan.
-  // Si se descarta lo que no se entiende, el día que haga falta no está. Y si
-  // el procesado falla, el aviso ya está a salvo — Meta no lo reenvía
-  // indefinidamente.
-  const filas: Record<string, unknown>[] = [];
-  for (const entrada of aviso?.entry ?? []) {
-    for (const cambio of entrada?.changes ?? []) {
-      const valor = cambio?.value ?? {};
-      for (const mensaje of valor.messages ?? []) {
-        filas.push({
-          tipo: "mensaje",
-          wa_id: mensaje.from ?? null,
-          mensaje_id: mensaje.id ?? null,
-          texto: mensaje.text?.body ?? null,
-          crudo: mensaje,
-        });
-      }
-      for (const estado of valor.statuses ?? []) {
-        filas.push({
-          tipo: "estado",
-          wa_id: estado.recipient_id ?? null,
-          mensaje_id: estado.id ?? null,
-          texto: estado.status ?? null,
-          crudo: estado,
-        });
-      }
-    }
-  }
-
-  if (filas.length > 0) {
-    const { error } = await supabase.from("whatsapp_eventos").insert(filas);
-    // Se registra y se responde 200 igualmente: un error nuestro no debe hacer
-    // que Meta reintente en bucle ni que marque el webhook como caído. El
-    // aviso se pierde, y eso es visible en los logs.
-    if (error) console.error("No se pudo guardar el aviso de WhatsApp:", error.message);
-  }
-
-  // Meta espera un 200 rápido. Si tarda o falla repetidamente, desactiva la
-  // suscripción.
-  return new Response(JSON.stringify({ recibidos: filas.length }), { headers: cabeceras });
+  return ok(error ? 0 : 1);
 });

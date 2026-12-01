@@ -25,7 +25,7 @@ export const TIPOS = {
 // (la familia es ella) ni reunión interdisciplinaria sobre su caso.
 const PESTANAS_NINO = [
   "resumen", "sesiones", "objetivos", "plan",
-  "anamnesis", "reportes", "interdisciplinario",
+  "anamnesis", "reportes", "interdisciplinario", "sugerencias",
 ];
 const PESTANAS_ACUDIENTE = ["resumen", "sesiones", "objetivos", "plan", "anamnesis"];
 

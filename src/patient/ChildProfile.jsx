@@ -14,6 +14,7 @@ import PlanTrabajoTab from "./tabs/PlanTrabajoTab.jsx";
 import AnamnesisTab from "./tabs/AnamnesisTab.jsx";
 import ReportesTab from "./tabs/ReportesTab.jsx";
 import InterdisciplinaryTab from "./tabs/InterdisciplinaryTab.jsx";
+import SugerenciasTab from "./tabs/SugerenciasTab.jsx";
 import { useDataStore } from "../store/dataStore.js";
 import { useEsMovil } from "../lib/pantalla.js";
 import { esAcudiente, pestanasDe, textoDeVinculo } from "../lib/expediente.js";
@@ -29,6 +30,7 @@ const CHILD_TABS = [
   { id: "anamnesis", label: "Anamnesis" },
   { id: "reportes", label: "Reportes" },
   { id: "interdisciplinario", label: "Interdisciplinario" },
+  { id: "sugerencias", label: "Sugerencias IA" },
 ];
 
 const DEFAULT_CHILD_TAB = "resumen";
@@ -198,6 +200,7 @@ function ChildProfile({ child, onOpenSessionForm, onViewReport, onGenerateFull, 
           onGenerateParentReport={onGenerateParentReport}
         />
       )}
+      {tab === "sugerencias" && <SugerenciasTab child={child} />}
       {tab === "interdisciplinario" && (
         <InterdisciplinaryTab child={child} meetings={meetings} users={users} onAddMeeting={onAddMeeting} onEditMeeting={onEditMeeting} currentUser={currentUser} documents={documents} onAddDocument={onAddDocument} />
       )}

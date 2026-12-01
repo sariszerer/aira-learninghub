@@ -35,6 +35,9 @@ export const PERMISSIONS = [
   { key: 'anamnesis:edit',          grupo: 'Clínico',            descripcion: 'Editar anamnesis' },
   { key: 'workplan:view',           grupo: 'Clínico',            descripcion: 'Ver plan de trabajo' },
   { key: 'workplan:create',         grupo: 'Clínico',            descripcion: 'Crear plan de trabajo' },
+  // Genera texto con IA a partir del expediente (sin nombres): cuesta dinero y
+  // manda texto clinico a un tercero, por eso no va implicito en objective:*.
+  { key: 'suggestion:generate',     grupo: 'Clínico',            descripcion: 'Pedir sugerencias clínicas a la IA' },
 
   { key: 'report:view',             grupo: 'Reportes',           descripcion: 'Ver reportes' },
   { key: 'report:evolution:generate', grupo: 'Reportes',         descripcion: 'Generar reporte de evolución' },
@@ -65,6 +68,10 @@ export const PERMISSIONS = [
 
   { key: 'user:manage',             grupo: 'Administración',     descripcion: 'Gestionar usuarios' },
   { key: 'role:manage',             grupo: 'Administración',     descripcion: 'Crear y modificar roles' },
+  { key: 'whatsapp:manage',         grupo: 'Administración',     descripcion: 'Conectar el WhatsApp del centro' },
+  { key: 'reminders:manage',        grupo: 'Administración',     descripcion: 'Ver y configurar el agente de cumplimiento' },
+  { key: 'opportunity:manage',      grupo: 'Administración',     descripcion: 'Ver y decidir oportunidades de relaciones públicas' },
+  { key: 'content:manage',          grupo: 'Administración',     descripcion: 'Usar el agente de contenido educativo' },
 ]
 
 // Qué campo identifica al dueño, por tipo de recurso. El tipo se deduce del
@@ -149,6 +156,8 @@ export const ROLES = {
       // sin tutorreport:create — el único punto de creación es TutorAiraHome,
       // que solo se monta para shadow
       'user:manage', 'role:manage',
+      'suggestion:generate', 'whatsapp:manage', 'reminders:manage',
+      'opportunity:manage', 'content:manage',
     ],
   },
 
@@ -169,6 +178,7 @@ export const ROLES = {
       'meeting:create', 'meeting:edit:any', 'guidelines:view', 'calendar:view',
       'gabinete:view', 'gabinete:session:create', 'school:create',
       'gabinete:supervision:write',
+      'suggestion:generate', 'reminders:manage', 'content:manage',
       // sin tutorreport:create — el único punto de creación es TutorAiraHome,
       // que solo se monta para shadow
     ],
@@ -190,6 +200,7 @@ export const ROLES = {
       // "Administrador y Direccion Clinica unicamente"
       'report:evolution:generate', 'report:parent:generate',
       'meeting:create', 'meeting:edit:own', 'calendar:view',
+      'suggestion:generate',
     ],
   },
 

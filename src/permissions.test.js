@@ -6,10 +6,10 @@ const usuario = (perms, extra = {}) => ({
 })
 
 describe('PERMISSIONS', () => {
-  it('tiene 41 claves únicas', () => {
+  it('tiene 46 claves únicas', () => {
     const keys = PERMISSIONS.map(p => p.key)
-    expect(keys).toHaveLength(41)
-    expect(new Set(keys).size).toBe(41)
+    expect(keys).toHaveLength(46)
+    expect(new Set(keys).size).toBe(46)
   })
 
   it('cada permiso declara grupo y descripción no vacíos', () => {
@@ -290,6 +290,8 @@ describe('ROLES — matriz semilla', () => {
       'session:create', 'session:edit:any', 'session:view',
       'user:manage',
       'workplan:create', 'workplan:view',
+      // Agentes (2026-12-01)
+      'content:manage', 'opportunity:manage', 'reminders:manage', 'suggestion:generate', 'whatsapp:manage',
     ].sort())
   })
 
@@ -308,6 +310,8 @@ describe('ROLES — matriz semilla', () => {
       'session:create', 'session:edit:any', 'session:view',
       'tutorreport:view',
       'workplan:create', 'workplan:view',
+      // Agentes (2026-12-01): sin WhatsApp ni oportunidades, que son de administración
+      'content:manage', 'reminders:manage', 'suggestion:generate',
     ].sort())
   })
 
@@ -322,6 +326,8 @@ describe('ROLES — matriz semilla', () => {
       'report:evolution:generate', 'report:parent:generate', 'report:view',
       'session:create', 'session:edit:own', 'session:view',
       'workplan:create', 'workplan:view',
+      // Pide sugerencias de IA para sus pacientes (2026-12-01)
+      'suggestion:generate',
     ].sort())
   })
 

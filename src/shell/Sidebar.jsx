@@ -3,6 +3,7 @@ import { useLocation, useNavigate } from "react-router-dom";
 import {
   LayoutGrid, Users, ClipboardList, User, LogOut,
   PanelLeftClose, PanelLeftOpen, ChevronDown, ShieldCheck,
+  Sparkles, BellRing, Megaphone, BookOpen, MessageCircle,
 } from "lucide-react";
 import { T } from "../theme.js";
 import { can, visibleChildren } from "../permissions.js";
@@ -55,6 +56,12 @@ export default function Sidebar({ abierto, onAlternar }) {
     { to: "/gabinete", label: "Gabinete", icon: ClipboardList, permiso: "gabinete:view" },
     { to: "/especialistas", label: "Especialistas", icon: User, permiso: "user:manage" },
     { to: "/roles", label: "Roles", icon: ShieldCheck, permiso: "role:manage" },
+    // Agentes: el trabajo que hace la IA y lo que hay que decidir sobre él.
+    { to: "/sugerencias", label: "Sugerencias IA", icon: Sparkles, permiso: "suggestion:generate" },
+    { to: "/cumplimiento", label: "Cumplimiento", icon: BellRing, permiso: "reminders:manage" },
+    { to: "/oportunidades", label: "Oportunidades", icon: Megaphone, permiso: "opportunity:manage" },
+    { to: "/contenido", label: "Contenido", icon: BookOpen, permiso: "content:manage" },
+    { to: "/whatsapp", label: "WhatsApp", icon: MessageCircle, permiso: "whatsapp:manage" },
   ].filter((i) => !i.permiso || can(currentUser, i.permiso));
 
   const rutaActual = location.pathname + location.search;
