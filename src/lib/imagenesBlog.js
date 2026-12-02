@@ -30,12 +30,12 @@ export function dimensionesFinales(ancho, alto, maximo = LADO_MAXIMO) {
   return { ancho: Math.round(ancho * f), alto: Math.round(alto * f) };
 }
 
-const esc = (s) => String(s).replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
-
-// El bloque que se pega en es.html / en.html del artículo.
-export function fragmentoHtml({ url, alt, pie }) {
-  const figcaption = pie?.trim() ? `\n  <figcaption>${esc(pie.trim())}</figcaption>` : "";
-  return `<figure>\n  <img src="${esc(url)}" alt="${esc(alt.trim())}" loading="lazy" decoding="async">${figcaption}\n</figure>`;
+// El bloque que se pega en el texto del artículo (Markdown): la imagen con su
+// descripción y, si hay, su pie de foto. El sitio lo convierte en <figure>.
+export function fragmentoMarkdown({ url, alt, pie }) {
+  const limpio = (t) => String(t).replace(/[\[\]\n\r]/g, " ").replace(/\s+/g, " ").trim();
+  const titulo = pie?.trim() ? ` "${limpio(pie).replace(/"/g, "'")}"` : "";
+  return `![${limpio(alt)}](${url}${titulo})`;
 }
 
 export const urlPublica = (nombre) => supabase.storage.from(BUCKET).getPublicUrl(nombre).data.publicUrl;

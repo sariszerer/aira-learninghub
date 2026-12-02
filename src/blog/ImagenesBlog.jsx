@@ -5,12 +5,13 @@ import { Btn, Card, EmptyNote } from "../ui/index.js";
 import PageHeader from "../shell/PageHeader.jsx";
 import { useEsMovil, paddingPagina } from "../lib/pantalla.js";
 import { Aviso } from "../agentes/piezas.jsx";
-import { borrarImagen, fragmentoHtml, listarImagenes, subirImagen } from "../lib/imagenesBlog.js";
+import { borrarImagen, fragmentoMarkdown, listarImagenes, subirImagen } from "../lib/imagenesBlog.js";
 
 // Biblioteca de imágenes del blog (airalearninghub.com/blog).
 //
-// Se suben aquí y se pegan en el artículo: cada imagen da su enlace y el
-// bloque HTML listo (con descripción para buscadores y lectores de pantalla).
+// Se suben aquí y se usan en los artículos: el editor del blog las ofrece con
+// su botón «Imagen», o se copia el bloque Markdown (con descripción para
+// buscadores y lectores de pantalla) y se pega en el texto.
 // Se guardan en Storage y se ven en el sitio sin sesión, por eso el aviso de
 // autorización de las familias va arriba y no al final.
 
@@ -58,7 +59,7 @@ export default function ImagenesBlog() {
   const copiarBloque = (img) => {
     if (!(alt[img.nombre] || "").trim()) { setErrorAlt(img.nombre); return; }
     setErrorAlt(null);
-    copiar(fragmentoHtml({ url: img.url, alt: alt[img.nombre], pie: pie[img.nombre] }), "Bloque copiado. Pégalo en el artículo donde va la imagen.");
+    copiar(fragmentoMarkdown({ url: img.url, alt: alt[img.nombre], pie: pie[img.nombre] }), "Copiado. Pégalo en el texto del artículo donde va la imagen (o usa el botón «Imagen» del editor).");
   };
 
   const borrar = async (img) => {
@@ -71,7 +72,7 @@ export default function ImagenesBlog() {
     <>
       <PageHeader
         titulo="Imágenes del blog"
-        subtitulo="Sube las fotos de los artículos. Cada una da su enlace y el bloque listo para pegar."
+        subtitulo="Sube las fotos de los artículos. En el editor del blog las eliges con el botón «Imagen»."
       />
       <div style={{ padding: paddingPagina(esMovil), maxWidth: 980 }}>
         <Aviso tono="error">

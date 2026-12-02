@@ -3,7 +3,7 @@ import { useLocation, useNavigate } from "react-router-dom";
 import {
   LayoutGrid, Users, ClipboardList, User, LogOut,
   PanelLeftClose, PanelLeftOpen, ChevronDown, ShieldCheck,
-  Sparkles, BellRing, Megaphone, BookOpen, MessageCircle, Images,
+  Sparkles, BellRing, Megaphone, BookOpen, MessageCircle, Images, PenSquare,
 } from "lucide-react";
 import { T } from "../theme.js";
 import { can, visibleChildren } from "../permissions.js";
@@ -61,7 +61,8 @@ export default function Sidebar({ abierto, onAlternar }) {
     { to: "/cumplimiento", label: "Cumplimiento", icon: BellRing, permiso: "reminders:manage" },
     { to: "/oportunidades", label: "Oportunidades", icon: Megaphone, permiso: "opportunity:manage" },
     { to: "/contenido", label: "Contenido", icon: BookOpen, permiso: "content:manage" },
-    { to: "/blog-imagenes", label: "Imágenes del blog", icon: Images, permiso: "content:manage" },
+    { to: "/blog", label: "Blog", icon: PenSquare, permiso: "content:manage" },
+    { to: "/imagenes-blog", label: "Imágenes del blog", icon: Images, permiso: "content:manage" },
     { to: "/whatsapp", label: "WhatsApp", icon: MessageCircle, permiso: "whatsapp:manage" },
   ].filter((i) => !i.permiso || can(currentUser, i.permiso));
 
