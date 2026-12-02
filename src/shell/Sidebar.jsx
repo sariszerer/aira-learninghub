@@ -62,7 +62,7 @@ export default function Sidebar({ abierto, onAlternar }) {
     { to: "/oportunidades", label: "Oportunidades", icon: Megaphone, permiso: "opportunity:manage" },
     { to: "/contenido", label: "Contenido", icon: BookOpen, permiso: "content:manage" },
     { to: "/blog", label: "Blog", icon: PenSquare, permiso: "content:manage" },
-    { to: "/imagenes-blog", label: "Imágenes del blog", icon: Images, permiso: "content:manage" },
+    { to: "/imagenes", label: "Imágenes", icon: Images, permiso: "content:manage" },
     { to: "/whatsapp", label: "WhatsApp", icon: MessageCircle, permiso: "whatsapp:manage" },
   ].filter((i) => !i.permiso || can(currentUser, i.permiso));
 

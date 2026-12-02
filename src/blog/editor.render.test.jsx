@@ -21,7 +21,10 @@ vi.mock("../lib/blogArticulos.js", async (original) => ({
   guardarArticulo: (...a) => guardar(...a),
   publicarSitio: (...a) => publicar(...a),
 }));
-vi.mock("../lib/imagenesBlog.js", () => ({ listarImagenes: vi.fn(async () => []) }));
+vi.mock("../lib/imagenesBlog.js", () => ({
+  listarImagenes: vi.fn(async () => [{ nombre: "a.webp", url: "https://x.test/a.webp" }]),
+  subirImagen: vi.fn(),
+}));
 vi.mock("../store/authStore.js", () => ({ useAuthStore: (sel) => sel({ currentUser: { id: "u-1" } }) }));
 
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
@@ -81,5 +84,24 @@ describe("blog en Aira", () => {
     await pintar("/blog/a-1");
     await act(async () => { boton("Vista previa").click(); });
     expect(contenedor.querySelector(".previa-blog p")).toBeTruthy();
+  });
+
+  it("la portada ofrece subir una imagen o elegir una ya subida, sin pedir enlaces", async () => {
+    await pintar("/blog/a-1");
+    expect(contenedor.querySelector('input[placeholder="https://…"]')).toBeNull();
+    await act(async () => { boton("Subir o elegir imagen").click(); });
+    await act(async () => { await new Promise((r) => setTimeout(r, 0)); });
+    expect(boton("Subir imagen")).toBeTruthy();
+    await act(async () => { contenedor.querySelector('img[alt="a.webp"]').click(); });
+    expect(boton("Cambiar")).toBeTruthy();
+    expect(contenedor.textContent).toContain("Descripción de la portada");
+  });
+
+  it("una imagen dentro del texto no se elige sin describirla", async () => {
+    await pintar("/blog/a-1");
+    await act(async () => { boton("Imagen").click(); });
+    await act(async () => { await new Promise((r) => setTimeout(r, 0)); });
+    await act(async () => { contenedor.querySelector('img[alt="a.webp"]').click(); });
+    expect(contenedor.textContent).toContain("Escribe la descripción antes");
   });
 });

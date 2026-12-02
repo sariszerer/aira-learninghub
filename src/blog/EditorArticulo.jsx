@@ -12,7 +12,7 @@ import {
   DESC_MAX, DESC_MIN, articuloVacio, eliminarArticulo, guardarArticulo, hoy, leerArticulo, minutosDe, publicarSitio,
   slugDe, tieneIngles, urlPublica, validarParaPublicar,
 } from "../lib/blogArticulos.js";
-import { listarImagenes } from "../lib/imagenesBlog.js";
+import SelectorImagen from "./SelectorImagen.jsx";
 
 // Editor de un artículo del blog. Cada idioma tiene su pestaña; el texto se
 // escribe en Markdown (con botones para lo común) y la vista previa usa las
@@ -61,9 +61,7 @@ export default function EditorArticulo() {
   const [error, setError] = useState(null);
   const [aviso, setAviso] = useState(null);
   const [ocupado, setOcupado] = useState(false);
-  const [imagenes, setImagenes] = useState(null);   // null = panel cerrado
-  const [altInsertar, setAltInsertar] = useState("");
-  const [errorAlt, setErrorAlt] = useState(false);
+  const [selector, setSelector] = useState(null); // null | "texto" | "portada"
   const area = useRef(null);
 
   useEffect(() => {
@@ -87,18 +85,13 @@ export default function EditorArticulo() {
     requestAnimationFrame(() => { t.focus(); t.setSelectionRange(i + antes.length, i + antes.length + sel.length); });
   };
 
-  const abrirImagenes = async () => {
-    setError(null);
-    try { setImagenes(await listarImagenes()); } catch (e) { setError(e.message); }
-  };
-  const insertarImagen = (img) => {
-    if (!altInsertar.trim()) { setErrorAlt(true); return; }
-    setErrorAlt(false);
+  const insertarImagen = ({ url, alt }) => {
     const t = area.current; const pos = t ? t.selectionStart : a[k("cuerpo")].length;
-    const bloque = `\n\n![${altInsertar.trim().replace(/[\[\]]/g, "")}](${img.url})\n\n`;
+    const bloque = `\n\n![${alt.replace(/[\[\]]/g, "")}](${url})\n\n`;
     poner(k("cuerpo"), a[k("cuerpo")].slice(0, pos) + bloque + a[k("cuerpo")].slice(pos));
-    setAltInsertar(""); setImagenes(null);
+    setSelector(null);
   };
+  const elegirPortada = ({ url }) => { poner("imagen_url", url); setSelector(null); };
 
   const guardar = async (cambios = {}) => {
     const siguiente = { ...a, ...cambios };
@@ -217,23 +210,9 @@ export default function EditorArticulo() {
                 {BARRA.map(([n, antes, despues, ejemplo]) => (
                   <Btn key={n} size="sm" variant="secondary" onClick={() => envolver(antes, despues, ejemplo)}>{n}</Btn>
                 ))}
-                <Btn size="sm" variant="secondary" icon={Icono} onClick={imagenes ? () => setImagenes(null) : abrirImagenes}>Imagen</Btn>
+                <Btn size="sm" variant="secondary" icon={Icono} onClick={() => setSelector(selector === "texto" ? null : "texto")}>Imagen</Btn>
               </div>
-              {imagenes && (
-                <div style={{ border: `1px solid ${T.border}`, borderRadius: T.radiusSm, padding: 12, marginBottom: 10 }}>
-                  <input style={{ ...inputStyle, width: "100%", marginBottom: 6, borderColor: errorAlt ? T.apoyo : undefined }} placeholder="Describe qué se ve en la foto (obligatorio)" value={altInsertar} onChange={(e) => { setAltInsertar(e.target.value); setErrorAlt(false); }} />
-                  {errorAlt && <div style={{ fontSize: 12, color: T.apoyo, marginBottom: 6 }}>Escribe la descripción antes de elegir la foto.</div>}
-                  {imagenes.length === 0 && <div style={{ fontSize: 13, color: T.inkSoft }}>No hay fotos. Súbelas en «Imágenes del blog».</div>}
-                  <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(110px, 1fr))", gap: 8 }}>
-                    {imagenes.map((img) => (
-                      <div key={img.nombre} style={{ display: "grid", gap: 4 }}>
-                        <img src={img.url} alt="" onClick={() => insertarImagen(img)} style={{ width: "100%", height: 80, objectFit: "cover", borderRadius: 6, cursor: "pointer" }} />
-                        <button type="button" onClick={() => { poner("imagen_url", img.url); setImagenes(null); }} style={{ fontSize: 11, border: "none", background: "none", color: T.brand, cursor: "pointer", padding: 0 }}>Usar de portada</button>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              )}
+              {selector === "texto" && <SelectorImagen pedirDescripcion onElegir={insertarImagen} />}
               <textarea ref={area} rows={22} style={{ ...inputStyle, width: "100%", resize: "vertical", lineHeight: 1.6, fontFamily: "ui-monospace, Menlo, monospace", fontSize: 13.5 }} value={a[k("cuerpo")]} onChange={(e) => poner(k("cuerpo"), e.target.value)} />
               {errores[k("cuerpo")] && <div style={{ fontSize: 12, color: T.apoyo, marginTop: 4 }}>{errores[k("cuerpo")]}</div>}
               <div style={{ fontSize: 12, color: T.inkSoft, marginTop: 6 }}>Línea en blanco entre párrafos. Los botones agregan el formato; «Vista previa» muestra cómo se verá en el sitio.</div>
@@ -245,12 +224,22 @@ export default function EditorArticulo() {
 
         <Card style={{ marginBottom: 16 }}>
           <div style={{ fontWeight: 700, color: T.ink, marginBottom: 10 }}>Para los dos idiomas</div>
-          <Campo etiqueta="Portada (opcional)" error={errores.imagen_url} ayuda="Enlace de una foto de «Imágenes del blog». Sale en la tarjeta, arriba del artículo y al compartir.">
-            <input style={{ ...inputStyle, width: "100%" }} placeholder="https://…" value={a.imagen_url} onChange={(e) => poner("imagen_url", e.target.value)} />
+          <Campo etiqueta="Portada (opcional)" error={errores.imagen_url} ayuda="Sale en la tarjeta, arriba del artículo y al compartir en redes.">
+            {a.imagen_url ? (
+              <div>
+                <img src={a.imagen_url} alt="" style={{ width: 220, height: 124, objectFit: "cover", borderRadius: 8, display: "block", marginBottom: 8 }} />
+                <div style={{ display: "flex", gap: 8 }}>
+                  <Btn size="sm" variant="secondary" onClick={() => setSelector(selector === "portada" ? null : "portada")}>Cambiar</Btn>
+                  <Btn size="sm" variant="secondary" onClick={() => { poner("imagen_url", ""); setSelector(null); }}>Quitar</Btn>
+                </div>
+              </div>
+            ) : (
+              <Btn size="sm" variant="secondary" icon={Icono} onClick={() => setSelector(selector === "portada" ? null : "portada")}>Subir o elegir imagen</Btn>
+            )}
           </Campo>
+          {selector === "portada" && <SelectorImagen onElegir={elegirPortada} />}
           {a.imagen_url && (
             <>
-              <img src={a.imagen_url} alt="" style={{ width: 220, height: 124, objectFit: "cover", borderRadius: 8, marginBottom: 10, display: "block" }} />
               <Campo etiqueta="Descripción de la portada (español)" error={errores.imagen_alt_es}>
                 <input style={{ ...inputStyle, width: "100%" }} value={a.imagen_alt_es} onChange={(e) => poner("imagen_alt_es", e.target.value)} />
               </Campo>
