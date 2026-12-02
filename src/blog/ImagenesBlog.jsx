@@ -71,8 +71,8 @@ export default function ImagenesBlog() {
   return (
     <>
       <PageHeader
-        titulo="Imágenes del blog"
-        subtitulo="Sube las fotos de los artículos. En el editor del blog las eliges con el botón «Imagen»."
+        titulo="Imágenes"
+        subtitulo="Sube las fotos que usan los artículos del blog. En el editor las eliges con «Imagen» o como portada."
       />
       <div style={{ padding: paddingPagina(esMovil), maxWidth: 980 }}>
         <Aviso tono="error">
@@ -98,7 +98,7 @@ export default function ImagenesBlog() {
             </div>
             <input
               ref={entrada} type="file" accept="image/jpeg,image/png,image/webp,image/avif" multiple
-              onChange={(e) => subir(e.target.files)} style={{ display: "none" }} id="subir-imagenes-blog"
+              onChange={(e) => subir(e.target.files)} style={{ display: "none" }} id="subir-imagenes"
             />
             <Btn icon={Upload} disabled={subiendo} onClick={() => entrada.current?.click()}>
               {subiendo ? "Subiendo…" : "Elegir fotos"}

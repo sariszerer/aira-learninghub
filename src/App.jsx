@@ -279,7 +279,7 @@ export default function App() {
         <Route path="/blog/:id" element={
           can(currentUser, "content:manage") ? <EditorArticulo /> : <Navigate to="/" replace />
         } />
-        <Route path="/imagenes-blog" element={
+        <Route path="/imagenes" element={
           can(currentUser, "content:manage") ? <ImagenesBlog /> : <Navigate to="/" replace />
         } />
 
