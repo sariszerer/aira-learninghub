@@ -23,6 +23,7 @@ import CumplimientoPanel from "./agentes/CumplimientoPanel.jsx";
 import SugerenciasPanel from "./agentes/SugerenciasPanel.jsx";
 import OportunidadesPanel from "./agentes/OportunidadesPanel.jsx";
 import ContenidoPanel from "./agentes/ContenidoPanel.jsx";
+import ImagenesBlog from "./blog/ImagenesBlog.jsx";
 import FirmaConsentimientoPublic from "./consent/FirmaConsentimientoPublic.jsx";
 import EstablecerContrasena from "./EstablecerContrasena.jsx";
 import { esEnlaceDeContrasena } from "./lib/contrasena.js";
@@ -269,6 +270,9 @@ export default function App() {
         } />
         <Route path="/contenido" element={
           can(currentUser, "content:manage") ? <ContenidoPanel /> : <Navigate to="/" replace />
+        } />
+        <Route path="/blog-imagenes" element={
+          can(currentUser, "content:manage") ? <ImagenesBlog /> : <Navigate to="/" replace />
         } />
 
         <Route path="*" element={<Navigate to="/" replace />} />
