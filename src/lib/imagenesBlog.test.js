@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { dimensionesFinales, fragmentoHtml, nombreSeguro } from "./imagenesBlog.js";
+import { dimensionesFinales, fragmentoMarkdown, nombreSeguro } from "./imagenesBlog.js";
 
 describe("nombreSeguro", () => {
   const ahora = new Date("2026-12-02T15:00:00Z");
@@ -29,19 +29,15 @@ describe("dimensionesFinales", () => {
   });
 });
 
-describe("fragmentoHtml", () => {
-  it("arma la figura con alt y pie", () => {
-    const h = fragmentoHtml({ url: "https://x.test/a.webp", alt: "Niña armando un rompecabezas", pie: "Sesión de juego" });
-    expect(h).toContain('<img src="https://x.test/a.webp" alt="Niña armando un rompecabezas" loading="lazy" decoding="async">');
-    expect(h).toContain("<figcaption>Sesión de juego</figcaption>");
+describe("fragmentoMarkdown", () => {
+  it("arma la imagen con descripción y pie", () => {
+    expect(fragmentoMarkdown({ url: "https://x.test/a.webp", alt: "Niña armando un rompecabezas", pie: "Sesión de juego" }))
+      .toBe('![Niña armando un rompecabezas](https://x.test/a.webp "Sesión de juego")');
   });
   it("omite el pie vacío", () => {
-    expect(fragmentoHtml({ url: "u", alt: "a", pie: "  " })).not.toContain("figcaption");
+    expect(fragmentoMarkdown({ url: "u", alt: "a", pie: "  " })).toBe("![a](u)");
   });
-  it("escapa comillas y etiquetas en alt y pie", () => {
-    const h = fragmentoHtml({ url: "u", alt: 'dice "hola" <b>', pie: "<script>" });
-    expect(h).toContain('alt="dice &quot;hola&quot; &lt;b&gt;"');
-    expect(h).toContain("&lt;script&gt;");
-    expect(h).not.toContain("<script>");
+  it("no deja que corchetes, saltos de línea o comillas rompan la sintaxis", () => {
+    expect(fragmentoMarkdown({ url: "u", alt: "dice [hola]\ny", pie: 'con "comillas"' })).toBe(`![dice hola y](u "con 'comillas'")`);
   });
 });
