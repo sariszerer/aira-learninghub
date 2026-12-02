@@ -1,6 +1,6 @@
 -- Articulos del blog publico (airalearninghub.com/blog), escritos desde Aira.
 --
--- El sitio es estatico: al publicar, Aira avisa a GitHub Actions (funcion
+-- El sitio es estatico: al publicar, Aira avisa a Vercel (Deploy Hook, funcion
 -- blog-publicar) y el sitio se reconstruye leyendo de esta tabla SOLO las filas
 -- con estado = 'publicado'. Los borradores nunca salen de la base: la politica
 -- publica no los deja ver.
