@@ -16,7 +16,7 @@ import SelectorImagen from "./SelectorImagen.jsx";
 
 // Editor de un artículo del blog. Cada idioma tiene su pestaña; el texto se
 // escribe en Markdown (con botones para lo común) y la vista previa usa las
-// mismas reglas que el sitio. Publicar guarda y avisa a GitHub para que
+// mismas reglas que el sitio. Publicar guarda y avisa a Vercel para que
 // reconstruya el sitio; un borrador nunca sale de la base.
 
 const ESTILO_PREVIA = `

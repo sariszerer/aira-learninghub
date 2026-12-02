@@ -88,7 +88,7 @@ export async function guardarArticulo(a, userId) {
 
 export const eliminarArticulo = async (id) => comprobar(await supabase.from("blog_articulos").delete().eq("id", id));
 
-// Avisa a GitHub para que reconstruya el sitio. Devuelve { configurado }.
+// Avisa a Vercel para que reconstruya el sitio. Devuelve { configurado }.
 export const publicarSitio = () => invocar("blog-publicar", {});
 
 export const hoy = () => new Date().toLocaleDateString("en-CA", { timeZone: "America/Panama" });

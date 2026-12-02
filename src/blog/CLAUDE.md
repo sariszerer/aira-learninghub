@@ -8,7 +8,7 @@ Lógica pura y Storage en `src/lib/imagenesBlog.js` (nombre seguro, tamaño máx
 
 
 - `ArticulosBlog.jsx` — `/blog`. Lista de artículos (borrador o publicado) y «Nuevo artículo».
-- `EditorArticulo.jsx` — `/blog/nuevo` y `/blog/:id`. Una pestaña por idioma, texto en Markdown con botones y vista previa, imagen desde la biblioteca, portada, firma clínica. «Publicar» valida, guarda con estado `publicado` y llama a la función `blog-publicar`, que lanza el flujo del sitio en GitHub para reconstruirlo. Inglés es opcional pero todo o nada.
+- `EditorArticulo.jsx` — `/blog/nuevo` y `/blog/:id`. Una pestaña por idioma, texto en Markdown con botones y vista previa, imagen desde la biblioteca, portada, firma clínica. «Publicar» valida, guarda con estado `publicado` y llama a la función `blog-publicar`, que avisa a Vercel (Deploy Hook) para reconstruir el sitio. Inglés es opcional pero todo o nada.
 
-Datos y reglas en `src/lib/blogArticulos.js` (slug, validación, base) y la vista previa en `src/lib/blogMarkdown.js`, que repite las reglas de `aira-sitio-web/src/lib/markdown.ts`. Tabla `blog_articulos` (migración `2026-12-02-blog-articulos.sql`): el público solo lee las filas publicadas. Función `supabase/functions/blog-publicar` con el secreto `SITIO_DISPARO_TOKEN` (GitHub, solo flujos de aira-sitio-web).
+Datos y reglas en `src/lib/blogArticulos.js` (slug, validación, base) y la vista previa en `src/lib/blogMarkdown.js`, que repite las reglas de `aira-sitio-web/src/lib/markdown.ts`. Tabla `blog_articulos` (migración `2026-12-02-blog-articulos.sql`): el público solo lee las filas publicadas. Función `supabase/functions/blog-publicar` con el secreto `SITIO_DEPLOY_HOOK` (Deploy Hook de Vercel, solo construye la rama main de aira-sitio-web).
 - `SelectorImagen.jsx` — subir una imagen o elegir una ya subida. Lo usan el botón «Imagen» del texto (pide descripción) y la portada del editor.

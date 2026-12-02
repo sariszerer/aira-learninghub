@@ -10,6 +10,7 @@ Edge Functions de AIRA (Deno). Se despliegan con la CLI de Supabase, que empaque
 - `recordatorios/` — agente de cumplimiento: agenda contra sesiones registradas, avisos en 3 niveles. Lo llaman pg_cron (`x-aira-cron`) o el panel (`reminders:manage`).
 - `sugerencias/` — sugerencias clínicas de IA por paciente (`suggestion:generate` + `can_see_child`). Seudonimiza antes de enviar.
 - `oportunidades/` — búsqueda web de oportunidades de RR. PP. en segundo plano (`opportunity:manage` o cron).
+- `blog-publicar/` — avisa al Deploy Hook de Vercel para reconstruir el sitio público tras publicar un artículo (`content:manage`). Sin el secreto `SITIO_DEPLOY_HOOK` responde `configurado:false`.
 - `contenido/` — análisis y adaptación de Good Inside y Conscious Discipline en la voz de AIRA (`content:manage`), en segundo plano.
 
 ## _shared/
@@ -23,6 +24,6 @@ Edge Functions de AIRA (Deno). Se despliegan con la CLI de Supabase, que empaque
 - `canales.ts` — correo (Resend) y llamada (Twilio). Se activan solos al poner sus secretos.
 
 ## Secretos
-`WHATSAPP_QR_TOKEN`, `WHATSAPP_QR_WEBHOOK_TOKEN`, `AIRA_CRON_TOKEN`, `ANTHROPIC_API_KEY`, `GOOGLE_SERVICE_ACCOUNT_JSON`. Opcionales: `RESEND_API_KEY` + `CORREO_REMITENTE`, `TWILIO_ACCOUNT_SID` + `TWILIO_AUTH_TOKEN` + `TWILIO_NUMERO`.
+`WHATSAPP_QR_TOKEN`, `WHATSAPP_QR_WEBHOOK_TOKEN`, `AIRA_CRON_TOKEN`, `ANTHROPIC_API_KEY`, `GOOGLE_SERVICE_ACCOUNT_JSON`. Para el blog: `SITIO_DEPLOY_HOOK`. Opcionales: `RESEND_API_KEY` + `CORREO_REMITENTE`, `TWILIO_ACCOUNT_SID` + `TWILIO_AUTH_TOKEN` + `TWILIO_NUMERO`.
 
 Las pruebas de `_shared/*.test.ts` corren con vitest junto al resto (`npm test`).
