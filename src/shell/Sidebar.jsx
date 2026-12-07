@@ -29,19 +29,24 @@ export default function Sidebar({ abierto, onAlternar }) {
   const currentUser = useAuthStore((s) => s.currentUser);
   const setCurrentUser = useAuthStore((s) => s.setCurrentUser);
   const children = useDataStore((s) => s.children);
+  // Hasta que llega la primera carga, `children` está vacío: un "0 pacientes"
+  // ahí no es una respuesta, es que los datos aún no llegan (tarda unos
+  // segundos). Sin dato no se pinta el número.
+  const dataLoaded = useDataStore((s) => s.dataLoaded);
 
   const [grupoAbierto, setGrupoAbierto] = useState(true);
 
   // Los contadores salen del alcance real del usuario, no del total: a un
   // especialista no le sirve saber cuantos pacientes tiene la clinica.
   const conteos = useMemo(() => {
+    if (!dataLoaded) return { total: null, activos: null, inactivos: null };
     const mios = visibleChildren(currentUser, children);
     return {
       total: mios.length,
       activos: mios.filter((c) => c.status !== "inactivo").length,
       inactivos: mios.filter((c) => c.status === "inactivo").length,
     };
-  }, [currentUser, children]);
+  }, [currentUser, children, dataLoaded]);
 
   const items = [
     { to: "/", label: "Inicio", icon: LayoutGrid },
@@ -77,7 +82,7 @@ export default function Sidebar({ abierto, onAlternar }) {
 
   const salir = async () => { await auth.signOut(); setCurrentUser(null); navigate("/"); };
 
-  const Badge = ({ n }) => (
+  const Badge = ({ n }) => n == null ? null : (
     <span style={{
       marginLeft: "auto", fontSize: 11, fontWeight: 600, lineHeight: 1,
       background: T.ink, color: "#fff", borderRadius: 6, padding: "3px 6px", minWidth: 18,
@@ -172,7 +177,7 @@ export default function Sidebar({ abierto, onAlternar }) {
               AIRA Learning Hub
             </div>
             <div style={{ fontSize: 12, color: T.inkFaint, marginTop: 2 }}>
-              Panamá · {conteos.total} paciente{conteos.total === 1 ? "" : "s"}
+              Panamá{conteos.total != null && ` · ${conteos.total} paciente${conteos.total === 1 ? "" : "s"}`}
             </div>
           </div>
 

@@ -30,6 +30,7 @@ const montar = () => {
 describe('ActividadPanel', () => {
   it('muestra quién subió qué y quién no', () => {
     useDataStore.setState({
+      dataLoaded: true,
       children: [{ id: 'c1', name: 'Ana', lastName: 'Pérez', status: 'activo', assignedSpecialists: ['u1', 'u2'] }],
       users: [{ id: 'u1', name: 'Ingrid' }, { id: 'u2', name: 'Laura' }],
       sessions: [{ childId: 'c1', specialistId: 'u1', date: hoyEnPanama() }],
@@ -42,8 +43,16 @@ describe('ActividadPanel', () => {
     expect(t).toContain('1 de 1')
   })
 
+  it('mientras llegan los datos no pinta ceros', () => {
+    useDataStore.setState({ dataLoaded: false, children: [], users: [] })
+    const t = montar()
+    expect(t).toContain('Cargando los datos')
+    expect(t).not.toContain('registros del')
+  })
+
   it('con la base vacía no revienta', () => {
     useDataStore.setState({
+      dataLoaded: true,
       children: [], users: [], sessions: [], documents: [], objectives: [],
       meetings: [], evolutionReports: [], parentReports: [],
     })
