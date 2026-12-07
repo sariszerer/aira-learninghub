@@ -3,7 +3,7 @@ import { useLocation, useNavigate } from "react-router-dom";
 import {
   LayoutGrid, Users, ClipboardList, User, LogOut,
   PanelLeftClose, PanelLeftOpen, ChevronDown, ShieldCheck,
-  Sparkles, BellRing, Megaphone, BookOpen, MessageCircle, Images, PenSquare,
+  Sparkles, BellRing, Activity, Megaphone, BookOpen, MessageCircle, Images, PenSquare,
 } from "lucide-react";
 import { T } from "../theme.js";
 import { can, visibleChildren } from "../permissions.js";
@@ -59,6 +59,7 @@ export default function Sidebar({ abierto, onAlternar }) {
     // Agentes: el trabajo que hace la IA y lo que hay que decidir sobre él.
     { to: "/sugerencias", label: "Sugerencias IA", icon: Sparkles, permiso: "suggestion:generate" },
     { to: "/cumplimiento", label: "Cumplimiento", icon: BellRing, permiso: "reminders:manage" },
+    { to: "/actividad", label: "Actividad", icon: Activity, permiso: "reminders:manage" },
     { to: "/oportunidades", label: "Oportunidades", icon: Megaphone, permiso: "opportunity:manage" },
     { to: "/contenido", label: "Contenido", icon: BookOpen, permiso: "content:manage" },
     { to: "/blog", label: "Blog", icon: PenSquare, permiso: "content:manage" },
