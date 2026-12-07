@@ -21,6 +21,7 @@ import EscuelaDetalle from "./gabinete/EscuelaDetalle.jsx";
 import ConexionWhatsApp from "./whatsapp/ConexionWhatsApp.jsx";
 import CumplimientoPanel from "./agentes/CumplimientoPanel.jsx";
 import ActividadPanel from "./agentes/ActividadPanel.jsx";
+import PreguntaPanel from "./agentes/PreguntaPanel.jsx";
 import SugerenciasPanel from "./agentes/SugerenciasPanel.jsx";
 import OportunidadesPanel from "./agentes/OportunidadesPanel.jsx";
 import ContenidoPanel from "./agentes/ContenidoPanel.jsx";
@@ -264,6 +265,9 @@ export default function App() {
         } />
         <Route path="/cumplimiento" element={
           can(currentUser, "reminders:manage") ? <CumplimientoPanel /> : <Navigate to="/" replace />
+        } />
+        <Route path="/pregunta" element={
+          can(currentUser, "reminders:manage") ? <PreguntaPanel /> : <Navigate to="/" replace />
         } />
         <Route path="/actividad" element={
           can(currentUser, "reminders:manage") ? <ActividadPanel /> : <Navigate to="/" replace />

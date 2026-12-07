@@ -65,3 +65,8 @@ export const crearContenido = (entrada) => invocar("contenido", entrada);
 export const actualizarContenido = async (id, cambios) =>
   comprobar(await supabase.from("contenidos")
     .update({ ...cambios, updated_at: new Date().toISOString() }).eq("id", id).select("id"));
+
+// ── Pregunta a AIRA (chat de dirección) ─────────────────────────────────
+// Manda la conversación entera (la función no guarda nada) y devuelve el texto
+// de la respuesta, ya con los nombres de los niños puestos.
+export const preguntarAAira = async (mensajes) => (await invocar("preguntar", { mensajes })).respuesta;
