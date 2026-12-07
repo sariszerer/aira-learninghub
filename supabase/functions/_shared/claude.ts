@@ -87,3 +87,74 @@ export async function pedirResultado<T>(op: {
   }
   throw new ErrorHttp(502, "La IA no entregó un resultado.");
 }
+
+// ─── Conversación con herramientas propias ─────────────────────────────────
+// Para el chat de dirección. Distinto de pedirResultado: aquí Claude pide
+// consultas (herramientas que ejecuta la función, con la sesión de quien
+// pregunta) y al final contesta en texto. Cada vuelta en que pide herramientas
+// se ejecuta y se le devuelve el resultado; el tope de vueltas evita un ciclo.
+
+export type Herramienta = {
+  nombre: string;
+  descripcion: string;
+  esquema: Esquema;
+  ejecutar: (entrada: Record<string, unknown>) => Promise<unknown>;
+};
+
+export async function conversar(op: {
+  sistema: string;
+  mensajes: { role: "user" | "assistant"; content: string }[];
+  herramientas: Herramienta[];
+  esfuerzo?: "low" | "medium" | "high";
+}): Promise<string> {
+  if (!iaConfigurada()) throw new ErrorHttp(503, "La IA no está configurada en el servidor (falta ANTHROPIC_API_KEY).");
+  const client = new Anthropic();
+  const tools = op.herramientas.map((h) => ({
+    name: h.nombre, description: h.descripcion, input_schema: h.esquema, strict: true,
+  }));
+  // deno-lint-ignore no-explicit-any
+  const messages: any[] = op.mensajes.map((m) => ({ role: m.role, content: m.content }));
+
+  for (let vuelta = 0; vuelta < 6; vuelta++) {
+    let r;
+    try {
+      r = await client.messages.create({
+        model: MODELO,
+        max_tokens: 8000,
+        thinking: { type: "adaptive" },
+        output_config: { effort: op.esfuerzo ?? "low" },
+        system: op.sistema,
+        tools,
+        messages,
+      // deno-lint-ignore no-explicit-any
+      } as any);
+    } catch (e) {
+      if (e instanceof Anthropic.RateLimitError) throw new ErrorHttp(429, "La IA está saturada. Prueba en un minuto.");
+      if (e instanceof Anthropic.AuthenticationError) throw new ErrorHttp(503, "La llave de la IA no es válida.");
+      if (e instanceof Anthropic.APIError) throw new ErrorHttp(502, `La IA respondió ${e.status}: ${e.message}`);
+      throw e;
+    }
+    if (r.stop_reason === "refusal") throw new ErrorHttp(422, "La IA no quiso responder a esta petición.");
+
+    // deno-lint-ignore no-explicit-any
+    const pedidas = r.content.filter((b: any) => b.type === "tool_use");
+    if (!pedidas.length) {
+      // deno-lint-ignore no-explicit-any
+      return r.content.filter((b: any) => b.type === "text").map((b: any) => b.text).join("\n").trim();
+    }
+    messages.push({ role: "assistant", content: r.content });
+    const resultados = [];
+    // deno-lint-ignore no-explicit-any
+    for (const p of pedidas as any[]) {
+      const h = op.herramientas.find((x) => x.nombre === p.name);
+      try {
+        if (!h) throw new Error(`No existe la herramienta ${p.name}`);
+        resultados.push({ type: "tool_result", tool_use_id: p.id, content: JSON.stringify(await h.ejecutar(p.input ?? {})) });
+      } catch (e) {
+        resultados.push({ type: "tool_result", tool_use_id: p.id, is_error: true, content: (e as Error).message });
+      }
+    }
+    messages.push({ role: "user", content: resultados });
+  }
+  throw new ErrorHttp(502, "La IA no llegó a una respuesta. Prueba con una pregunta más concreta.");
+}
