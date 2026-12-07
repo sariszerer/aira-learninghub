@@ -4,7 +4,7 @@ import { describe, it, expect, vi } from 'vitest'
 vi.stubEnv('VITE_SUPABASE_URL', 'https://ejemplo.supabase.co')
 vi.stubEnv('VITE_SUPABASE_ANON_KEY', 'clave-de-prueba')
 
-const { dbChildToApp, dbObjectiveToApp, dbSessionToApp, dbUserToApp, dbEvolutionReportToApp } =
+const { db, supabase, dbChildToApp, dbObjectiveToApp, dbSessionToApp, dbUserToApp, dbEvolutionReportToApp } =
   await import('./supabase.js')
 
 // Los mappers son el punto donde un campo nuevo se pierde en silencio: si falta
@@ -110,5 +110,27 @@ describe('columnas de fecha al escribir', () => {
       for (const a of asignaciones) if (!a.includes('fecha(')) crudas.push(a.trim())
     }
     expect(crudas).toEqual([])
+  })
+})
+
+describe('db.updateUser — el rol cambia el acceso', () => {
+  // RLS decide qué pacientes ve cada quien por role_id, no por role. Guardar
+  // solo `role` cambiaba la etiqueta y dejaba el acceso igual: María Virginia
+  // quedó como Dirección clínica y siguió viendo solo sus asignados.
+  const capturar = async (cambios) => {
+    let enviado = null
+    supabase.from = () => ({
+      update: (m) => { enviado = m; return { eq: () => ({ select: () => Promise.resolve({ data: [{ id: 'u1' }], error: null }) }) } },
+    })
+    await db.updateUser('u1', cambios)
+    return enviado
+  }
+
+  it('al cambiar el rol guarda también role_id', async () => {
+    expect(await capturar({ role: 'clinical_director' })).toMatchObject({ role: 'clinical_director', role_id: 'clinical_director' })
+  })
+
+  it('sin cambio de rol no toca role_id', async () => {
+    expect(await capturar({ name: 'Ana' })).not.toHaveProperty('role_id')
   })
 })

@@ -178,7 +178,12 @@ export const db = {
     const m = {}
     if ('name' in updates) m.name = updates.name
     if ('email' in updates) m.email = updates.email
-    if ('role' in updates) m.role = updates.role
+    // El acceso (permisos y qué pacientes se ven) lo decide role_id, no role: RLS
+    // lee role_id. Guardar solo `role` cambiaba la etiqueta y dejaba el acceso
+    // como estaba — a María Virginia la pusieron Dirección clínica y siguió
+    // viendo solo sus asignados. Los tres roles que ofrece la pantalla tienen
+    // por id su misma clave.
+    if ('role' in updates) { m.role = updates.role; m.role_id = updates.role }
     if ('specialty' in updates) m.specialty = updates.specialty
     if ('title' in updates) m.title = updates.title
     if ('avatarBg' in updates) m.avatar_bg = updates.avatarBg

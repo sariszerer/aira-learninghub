@@ -122,6 +122,8 @@ Deno.serve(async (req) => {
     name: nombre,
     email,
     role: rol,
+    // role_id es lo que lee RLS; sin él el usuario nuevo no vería ningún paciente.
+    role_id: rol,
     specialty: cuerpo.specialty ?? null,
     title: cuerpo.title ?? null,
     license_no: cuerpo.licenseNo ?? null,
