@@ -32,6 +32,7 @@ export default function ActividadPanel() {
   const [dias, setDias] = useState(7);
   const [aviso, setAviso] = useState(null);
 
+  const dataLoaded = useDataStore((s) => s.dataLoaded);
   const children = useDataStore((s) => s.children);
   const users = useDataStore((s) => s.users);
   const sessions = useDataStore((s) => s.sessions);
@@ -108,6 +109,8 @@ export default function ActividadPanel() {
       <div style={{ padding: paddingPagina(esMovil) }}>
         {aviso && <Aviso tono="ok">{aviso}</Aviso>}
 
+        {/* Sin la primera carga todo está en cero, y "0 registros" sería mentira. */}
+        {!dataLoaded ? <div style={{ fontSize: 13, color: T.inkSoft }}>Cargando los datos…</div> : (<>
         <Card style={{ marginBottom: 16 }}>
           <div style={{ display: "flex", gap: 16, flexWrap: "wrap" }}>
             <Cifra valor={r.totales.todo} etiqueta={`registros del ${fechaCorta(r.desde)} al ${fechaCorta(r.hasta)}`} />
@@ -127,6 +130,7 @@ export default function ActividadPanel() {
 
         <div style={{ fontWeight: 700, margin: "24px 0 10px" }}>Por expediente <span style={{ fontWeight: 400, color: T.inkFaint, fontSize: 12.5 }}>· primero los que no se han movido</span></div>
         <Table columnas={columnasNino} filas={filasNino} vacio="No hay expedientes activos." />
+        </>)}
       </div>
     </>
   );
