@@ -5,15 +5,19 @@
 // resultado llamando a una herramienta con esquema estricto. Así lo que vuelve
 // es siempre JSON válido y con la forma que la tabla espera.
 //
-// Claude Opus 5.5 con pensamiento adaptativo. Con fallbacks "default": si el
-// modelo declina por sus filtros de seguridad (un texto clínico sobre un menor
-// puede rozarlos), la API reintenta con el modelo de respaldo en la misma
-// llamada en vez de devolver nada.
+// Claude Haiku 5.5 con pensamiento adaptativo: rápido y barato para tres tareas
+// que Sarita revisa antes de usar. Haiku no tiene respaldo del lado del servidor
+// (`fallbacks`): si sus filtros de seguridad declinan, la llamada termina en
+// "refusal" y se avisa con un error 422, sin reintento.
+// Las herramientas web son las básicas (`web_search_20250305`, `web_fetch_20250910`):
+// las versiones con filtrado dinámico (`_20260209`) no incluyen a Haiku 5.5.
+// La básica rechaza `user_location` con país PA ("Country code PA is not supported"),
+// así que no se manda; los textos de cada agente ya nombran Panamá.
 
 import Anthropic from "npm:@anthropic-ai/sdk@1.13.0";
 import { ErrorHttp } from "./http.ts";
 
-const MODELO = "claude-opus-5-5";
+const MODELO = "claude-haiku-5-5";
 
 export function iaConfigurada() {
   return !!Deno.env.get("ANTHROPIC_API_KEY");
@@ -42,10 +46,9 @@ export async function pedirResultado<T>(op: {
   }];
   if (op.web) {
     tools.push({
-      type: "web_search_20260209", name: "web_search", max_uses: op.web.busquedas ?? 5, ...dominios,
-      user_location: { type: "approximate", country: "PA", city: "Panama City", timezone: "America/Panama" },
+      type: "web_search_20250305", name: "web_search", max_uses: op.web.busquedas ?? 5, ...dominios,
     });
-    if (op.web.leer) tools.push({ type: "web_fetch_20260209", name: "web_fetch", max_uses: 6, ...dominios });
+    if (op.web.leer) tools.push({ type: "web_fetch_20250910", name: "web_fetch", max_uses: 6, ...dominios });
   }
 
   // deno-lint-ignore no-explicit-any
@@ -54,11 +57,9 @@ export async function pedirResultado<T>(op: {
   for (let vuelta = 0; vuelta < 8; vuelta++) {
     let r;
     try {
-      r = await client.beta.messages.create({
+      r = await client.messages.create({
         model: MODELO,
         max_tokens: 16000,
-        betas: ["server-side-fallback-2026-07-01"],
-        fallbacks: "default",
         thinking: { type: "adaptive" },
         output_config: { effort: op.esfuerzo ?? "medium" },
         system: op.sistema,

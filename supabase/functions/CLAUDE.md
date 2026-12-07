@@ -20,7 +20,7 @@ Edge Functions de AIRA (Deno). Se despliegan con la CLI de Supabase, que empaque
 - `cumplimiento.ts` — lee títulos «Niño - Terapeuta», detecta sesiones sin registrar, niveles y mensajes (puro, probado).
 - `seudonimo.ts` — quita nombres de un texto antes de mandarlo a la IA (puro, probado).
 - `google.ts` — token de la cuenta de servicio y lectura del calendario.
-- `claude.ts` — Claude Opus 5.5; entrega por herramienta con esquema estricto; búsqueda y lectura web opcionales.
+- `claude.ts` — Claude Haiku 5.5 (sin `fallbacks`: Haiku no los tiene); entrega por herramienta con esquema estricto; búsqueda y lectura web básicas opcionales.
 - `canales.ts` — correo (Resend) y llamada (Twilio). Se activan solos al poner sus secretos.
 
 ## Secretos
