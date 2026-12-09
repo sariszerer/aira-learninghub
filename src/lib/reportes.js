@@ -260,6 +260,54 @@ export function especialistasQueAtendieron(sesiones = [], usuarios = []) {
     .filter(Boolean);
 }
 
+// ── Reporte para la familia: un bloque por terapia ───────────────────────────
+
+// Lo que una familia entiende de "Como le fue" es por terapia: si su hijo tuvo
+// Terapia Ocupacional, Lenguaje y Psicologia, quiere ver las tres. Antes el
+// reporte juntaba todos los objetivos y se quedaba con los primeros cuatro, asi
+// que una terapia entera podia no aparecer. Haim tiene sesiones de tres
+// disciplinas y el reporte hablaba de una.
+//
+// Entra una terapia si tuvo sesiones en el periodo. Si no hubo ninguna (un
+// reporte de un paciente nuevo, sin sesiones aun) se ofrecen las que tienen
+// objetivos, para que el reporte no salga vacio.
+// Los objetivos de cada bloque son los que se trabajaron en el periodo; si no
+// se marco ninguno, todos los del area.
+export function bloquesPorEspecialidad(child, sesiones = [], objetivos = [], usuarios = []) {
+  const suyas = (sesiones || []).filter((s) => s.childId === child?.id);
+  const susObjetivos = (objetivos || []).filter((o) => o.childId === child?.id);
+  const conSesiones = [...new Set(suyas.map((s) => s.specialty).filter(Boolean))];
+  const nombres = conSesiones.length
+    ? conSesiones
+    : [...new Set(susObjetivos.map((o) => o.area).filter(Boolean))];
+
+  return nombres
+    .map((especialidad) => {
+      const deEsta = suyas.filter((s) => s.specialty === especialidad);
+      const trabajados = new Set(deEsta.flatMap((s) => (s.objectivesWorked || []).map((ow) => ow.objectiveId)));
+      const delArea = susObjetivos.filter((o) => o.area === especialidad);
+      const enPeriodo = delArea.filter((o) => trabajados.has(o.id));
+      return {
+        especialidad,
+        sesiones: deEsta.length,
+        asistidas: resumenAsistencia(deEsta).asistidas,
+        especialistas: especialistasQueAtendieron(deEsta, usuarios),
+        objetivos: enPeriodo.length ? enPeriodo : delArea,
+      };
+    })
+    .sort((a, b) => b.sesiones - a.sesiones || a.especialidad.localeCompare(b.especialidad, "es"));
+}
+
+// Los tres estados que la familia lee, de menos a mas.
+export const PROGRESOS_FAMILIA = ["Iniciando", "En progreso", "Logrado"];
+
+// Desde donde arranco el objetivo, en el mismo lenguaje. La linea base GAS es
+// por definicion el punto de partida, asi que siempre se lee "Iniciando"; sin
+// linea base registrada no se afirma nada.
+export function puntoDePartidaParaFamilia(objetivo) {
+  return objetivo?.gasBaseline != null ? "Iniciando" : null;
+}
+
 // ── Utilidades de rango ──────────────────────────────────────────────────────
 
 export function textoRango(desde, hasta) {

@@ -5,7 +5,7 @@ import {
   especialistasInvolucrados, evaluacionesIniciales, planesPorDisciplina,
   estadoDelPaciente, textoRango, sesionesEnRango, especialidadesDelPaciente,
   especialidadPrincipal, especialistasQueAtendieron,
-  repartirObjetivosDeSesion,
+  repartirObjetivosDeSesion, bloquesPorEspecialidad, puntoDePartidaParaFamilia,
 } from './reportes.js'
 
 const ses = (o) => ({ childId: 'c1', date: '2026-01-01', attendance: 'asistio', objectivesWorked: [], ...o })
@@ -354,5 +354,52 @@ describe('repartirObjetivosDeSesion', () => {
 
   it('sin objetivos devuelve dos listas vacias', () => {
     expect(repartirObjetivosDeSesion([])).toEqual({ pendientes: [], logrados: [] })
+  })
+})
+
+describe('bloquesPorEspecialidad (reporte para la familia)', () => {
+  const nino = { id: 'c1' }
+  const users = [{ id: 'u1', name: 'Idaira' }, { id: 'u2', name: 'Ingrid' }]
+  const sesiones = [
+    ses({ id: 's1', specialty: 'Terapia Ocupacional', specialistId: 'u1', objectivesWorked: [{ objectiveId: 'o1' }] }),
+    ses({ id: 's2', specialty: 'Terapia Ocupacional', specialistId: 'u1' }),
+    ses({ id: 's3', specialty: 'Fonoaudiología', specialistId: 'u2' }),
+    ses({ id: 's4', specialty: 'Psicología', specialistId: 'u2', attendance: 'ausente' }),
+  ]
+  const objetivos = [
+    { id: 'o1', childId: 'c1', area: 'Terapia Ocupacional' },
+    { id: 'o2', childId: 'c1', area: 'Terapia Ocupacional' },
+    { id: 'o3', childId: 'c1', area: 'Fonoaudiología' },
+  ]
+
+  it('da un bloque por cada terapia con sesiones, la de más sesiones primero', () => {
+    const b = bloquesPorEspecialidad(nino, sesiones, objetivos, users)
+    expect(b.map((x) => x.especialidad)).toEqual(['Terapia Ocupacional', 'Fonoaudiología', 'Psicología'])
+    expect(b[0].sesiones).toBe(2)
+    expect(b[0].especialistas.map((u) => u.name)).toEqual(['Idaira'])
+  })
+
+  it('una terapia sin objetivos sigue teniendo su bloque', () => {
+    const psico = bloquesPorEspecialidad(nino, sesiones, objetivos, users).find((x) => x.especialidad === 'Psicología')
+    expect(psico.objetivos).toEqual([])
+    expect(psico.asistidas).toBe(0)
+  })
+
+  it('ofrece los objetivos trabajados, y si no hay ninguno, todos los del área', () => {
+    const b = bloquesPorEspecialidad(nino, sesiones, objetivos, users)
+    expect(b[0].objetivos.map((o) => o.id)).toEqual(['o1'])
+    expect(b[1].objetivos.map((o) => o.id)).toEqual(['o3'])
+  })
+
+  it('sin sesiones se ofrecen las terapias que tienen objetivos', () => {
+    const b = bloquesPorEspecialidad(nino, [], objetivos, users)
+    expect(b.map((x) => x.especialidad)).toEqual(['Fonoaudiología', 'Terapia Ocupacional'])
+  })
+})
+
+describe('puntoDePartidaParaFamilia', () => {
+  it('solo afirma el punto de partida si hay línea base', () => {
+    expect(puntoDePartidaParaFamilia({ gasBaseline: -1 })).toBe('Iniciando')
+    expect(puntoDePartidaParaFamilia({})).toBeNull()
   })
 })
