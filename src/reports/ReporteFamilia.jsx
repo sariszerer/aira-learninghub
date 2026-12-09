@@ -3,7 +3,7 @@ import { Mail, MessageCircle } from "lucide-react";
 import { T, TODAY } from "../theme.js";
 import { contar, fmtDate } from "../lib/format.js";
 import {
-  resumenAsistencia, progresoParaFamilia, logrosDestacados,
+  resumenAsistencia, progresoParaFamilia, logrosDestacados, bloquesPorEspecialidad,
   sesionesEnRango, textoRango, especialidadesDelPaciente, especialistasQueAtendieron,
 } from "../lib/reportes.js";
 import { Btn } from "../ui/index.js";
@@ -11,7 +11,8 @@ import DocumentoAira, { CONTACTO_AIRA, lineaDeContacto } from "./DocumentoAira.j
 import BloqueFirma from "./BloqueFirma.jsx";
 import VisorReporte from "./VisorReporte.jsx";
 import FiltrosReporte from "./FiltrosReporte.jsx";
-import { SeccionDoc, SinDato, IndicadorFamilia, ListaDoc } from "./piezas.jsx";
+import { SeccionDoc, SinDato, ListaDoc } from "./piezas.jsx";
+import BloqueTerapiaFamilia from "./BloqueTerapiaFamilia.jsx";
 
 // Reporte para Padres — seccion 3 de Formatos_Reportes_AIRA.docx.
 //
@@ -23,9 +24,13 @@ import { SeccionDoc, SinDato, IndicadorFamilia, ListaDoc } from "./piezas.jsx";
 //   · sin puntuaciones ni escalas sin traducir — el nivel GAS no se imprime
 //     nunca, solo su traduccion a Logrado / En progreso / Iniciando.
 //
-// "Extension: 1-2 paginas". Por eso "Como le fue" se limita a cuatro objetivos
-// y los logros a tres: es la diferencia entre algo que una familia lee y un
-// volcado del expediente.
+// "Extension: 1-2 paginas". Por eso cada terapia ofrece marcados sus cuatro
+// primeros objetivos (el resto queda a un clic) y los logros se limitan a tres:
+// es la diferencia entre algo que una familia lee y un volcado del expediente.
+//
+// "Como le fue" va por terapia, con un resumen y la evolucion de cada objetivo,
+// y todo se puede corregir a mano antes de enviar: lo que se edita aqui es lo
+// que sale en el documento y en el mensaje.
 
 const MAX_OBJETIVOS = 4;
 const MAX_LOGROS = 3;
@@ -44,6 +49,10 @@ export default function ReporteFamilia({
   const [enQueTrabajamos, setEnQueTrabajamos] = useState("");
   const [recomendaciones, setRecomendaciones] = useState("");
   const [proximosPasos, setProximosPasos] = useState("");
+  // Lo que la persona corrigio. Lo que no toco se sigue calculando, asi cambiar
+  // las fechas actualiza el borrador sin pisar lo que ya escribio.
+  const [resumenes, setResumenes] = useState({});
+  const [ediciones, setEdiciones] = useState({});
 
   const sesiones = useMemo(
     () => sesionesEnRango(sessions, child.id, desde, hasta),
@@ -55,13 +64,33 @@ export default function ReporteFamilia({
     [objectives, child.id]
   );
 
-  // Los objetivos que de verdad se trabajaron en el periodo. Mostrar el plan
-  // entero incluiria metas que la familia no vio moverse.
-  const trabajados = useMemo(() => {
-    const ids = new Set(sesiones.flatMap((s) => (s.objectivesWorked || []).map((ow) => ow.objectiveId)));
-    const enPeriodo = objetivos.filter((o) => ids.has(o.id));
-    return (enPeriodo.length ? enPeriodo : objetivos).slice(0, MAX_OBJETIVOS);
-  }, [objetivos, sesiones]);
+  const bloques = useMemo(
+    () => bloquesPorEspecialidad(child, sesiones, objetivos, users),
+    [child, sesiones, objetivos, users]
+  );
+
+  // Cada bloque con lo que se ve: su resumen (el escrito o un borrador) y sus
+  // objetivos con progreso, comentario y si entran en el documento.
+  const vistas = useMemo(() => bloques.map((b) => {
+    const objs = b.objetivos.map((o, i) => {
+      const e = ediciones[o.id] || {};
+      return {
+        objetivo: o,
+        incluir: e.incluir ?? i < MAX_OBJETIVOS,
+        progreso: e.progreso ?? progresoParaFamilia(o),
+        nota: e.nota ?? "",
+      };
+    });
+    const incluidos = objs.filter((x) => x.incluir).map((x) => x.objetivo.name);
+    const quien = b.especialistas.map((u) => u.name).join(" y ");
+    const borrador = [
+      b.asistidas ? `En ${b.especialidad} tuvimos ${contar(b.asistidas, "sesión", "sesiones")}${quien ? ` con ${quien}` : ""}.` : "",
+      incluidos.length ? `Trabajamos en: ${incluidos.join("; ")}.` : "",
+    ].filter(Boolean).join(" ");
+    return { bloque: b, resumen: resumenes[b.especialidad] ?? borrador, objetivos: objs };
+  }), [bloques, ediciones, resumenes]);
+
+  const editarObjetivo = (id, cambio) => setEdiciones((p) => ({ ...p, [id]: { ...p[id], ...cambio } }));
 
   const logros = useMemo(
     () => logrosDestacados(objetivos, sesiones).slice(0, MAX_LOGROS),
@@ -107,11 +136,14 @@ export default function ReporteFamilia({
     l.push(contacto.name ? `Hola ${contacto.name}:` : "Hola:");
     l.push("");
     if (enQueTrabajamos.trim()) { l.push("En qué trabajamos este período:"); l.push(enQueTrabajamos.trim()); l.push(""); }
-    if (trabajados.length) {
-      l.push("Cómo le fue:");
-      trabajados.forEach((o) => l.push(`• ${o.name} — ${progresoParaFamilia(o)}`));
+    vistas.forEach((v) => {
+      const incl = v.objetivos.filter((x) => x.incluir);
+      if (!v.resumen.trim() && !incl.length) return;
+      l.push(`${v.bloque.especialidad}:`);
+      if (v.resumen.trim()) l.push(v.resumen.trim());
+      incl.forEach((x) => l.push(`• ${x.objetivo.name} — ${x.progreso}${x.nota.trim() ? `. ${x.nota.trim()}` : ""}`));
       l.push("");
-    }
+    });
     if (logros.length) {
       l.push("Logros para celebrar:");
       logros.forEach((o) => l.push(`• ${o.name}`));
@@ -124,7 +156,7 @@ export default function ReporteFamilia({
     l.push("Cualquier duda, con gusto la conversamos en la próxima sesión.");
     l.push(lineaDeContacto());
     return l.join("\n");
-  }, [child, desde, hasta, contacto.name, enQueTrabajamos, trabajados, logros, recomendaciones, proximosPasos, asistencia.asistidas]);
+  }, [child, desde, hasta, contacto.name, enQueTrabajamos, vistas, logros, recomendaciones, proximosPasos, asistencia.asistidas]);
 
   const registrar = () => onGenerated?.({
     childId: child.id, generatedDate: TODAY,
@@ -192,23 +224,20 @@ export default function ReporteFamilia({
           />
         </SeccionDoc>
 
-        <SeccionDoc titulo="Cómo le fue">
-          {trabajados.length === 0 ? (
-            <SinDato>Todavía no hay objetivos definidos para compartir con la familia.</SinDato>
-          ) : (
-            <div style={{ display: "flex", flexDirection: "column", gap: 7 }}>
-              {trabajados.map((o) => (
-                <div key={o.id} style={{
-                  display: "flex", justifyContent: "space-between", alignItems: "center",
-                  gap: 14, padding: "7px 11px", background: T.surfaceSunk,
-                  borderRadius: 7, breakInside: "avoid",
-                }}>
-                  <span style={{ fontSize: 12.5 }}>{o.name}</span>
-                  <IndicadorFamilia texto={progresoParaFamilia(o)} />
-                </div>
-              ))}
-            </div>
-          )}
+        <SeccionDoc
+          titulo="Cómo le fue"
+          nota="Una terapia por bloque. Puedes editar el resumen, el progreso y los comentarios, o quitar un objetivo."
+        >
+          {vistas.length === 0 ? (
+            <SinDato>Todavía no hay terapias ni objetivos para compartir con la familia.</SinDato>
+          ) : vistas.map((v) => (
+            <BloqueTerapiaFamilia
+              key={v.bloque.especialidad}
+              bloque={v.bloque} resumen={v.resumen} objetivos={v.objetivos}
+              onResumen={(t) => setResumenes((p) => ({ ...p, [v.bloque.especialidad]: t }))}
+              onObjetivo={editarObjetivo}
+            />
+          ))}
         </SeccionDoc>
 
         <SeccionDoc titulo="Logros para celebrar">

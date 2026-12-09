@@ -150,3 +150,69 @@ describe('la minuta como documento', () => {
     expect(texto).toContain('Asher')
   })
 })
+
+describe('reporte para la familia con varias terapias (caso Haim)', () => {
+  const sesiones = [
+    { id: 's1', childId: 'c-asher', specialistId: 'u-idaira', specialty: 'Terapia Ocupacional',
+      date: '2026-08-18', attendance: 'asistio', objectivesWorked: [{ objectiveId: 'o1', status: 'proceso' }] },
+    { id: 's2', childId: 'c-asher', specialistId: 'u-ingrid', specialty: 'Fonoaudiología',
+      date: '2026-08-19', attendance: 'asistio', objectivesWorked: [{ objectiveId: 'o2', status: 'proceso' }] },
+    { id: 's3', childId: 'c-asher', specialistId: 'u-neyma', specialty: 'Psicología',
+      date: '2026-08-20', attendance: 'asistio', objectivesWorked: [] },
+  ]
+  const objetivos = [
+    { id: 'o1', childId: 'c-asher', name: 'Sostener el lápiz', area: 'Terapia Ocupacional', status: 'proceso', gasBaseline: -2, gasCurrent: -1 },
+    { id: 'o2', childId: 'c-asher', name: 'Decir frases de tres palabras', area: 'Fonoaudiología', status: 'proceso' },
+  ]
+  const usuarios = [
+    ...USUARIOS,
+    { id: 'u-ingrid', name: 'Ingrid Villa' }, { id: 'u-neyma', name: 'Neyma Paniagua' },
+  ]
+  const props = () => ({
+    child: NINO, sessions: sesiones, objectives: objetivos, users: usuarios,
+    parentReports: [], currentUser: ACTUAL, onClose: () => {}, onGenerated: () => {},
+  })
+
+  it('muestra un bloque por cada terapia, con sus objetivos y su especialista', () => {
+    const texto = montar(<ReporteFamilia {...props()} />)
+    expect(texto).toContain('Terapia Ocupacional')
+    expect(texto).toContain('Fonoaudiología')
+    expect(texto).toContain('Psicología')
+    expect(texto).toContain('Sostener el lápiz')
+    expect(texto).toContain('Decir frases de tres palabras')
+    expect(texto).toContain('Ingrid Villa')
+  })
+
+  it('muestra la evolución del objetivo cuando hay línea base', () => {
+    const texto = montar(<ReporteFamilia {...props()} />)
+    expect(texto).toContain('Evolución: Iniciando → En progreso')
+  })
+
+  it('el resumen de cada terapia arranca con un borrador y se puede editar', () => {
+    montar(<ReporteFamilia {...props()} />)
+    const area = document.body.querySelector('textarea[aria-label="Resumen de Fonoaudiología"]')
+    expect(area.value).toContain('En Fonoaudiología tuvimos 1 sesión')
+    const set = Object.getOwnPropertyDescriptor(window.HTMLTextAreaElement.prototype, 'value').set
+    act(() => { set.call(area, 'Ya une dos palabras.'); area.dispatchEvent(new Event('input', { bubbles: true })) })
+    expect(document.body.querySelector('textarea[aria-label="Resumen de Fonoaudiología"]').value).toBe('Ya une dos palabras.')
+    // El texto escrito es lo que se imprime y se envía.
+    expect(document.body.textContent).toContain('Ya une dos palabras.')
+  })
+
+  it('cambiar el progreso de un objetivo cambia lo que dice el documento', () => {
+    montar(<ReporteFamilia {...props()} />)
+    const sel = document.body.querySelector('select[aria-label="Progreso de Decir frases de tres palabras"]')
+    const set = Object.getOwnPropertyDescriptor(window.HTMLSelectElement.prototype, 'value').set
+    act(() => { set.call(sel, 'Logrado'); sel.dispatchEvent(new Event('change', { bubbles: true })) })
+    const fila = sel.closest('div[style]').parentElement
+    expect(fila.textContent).toContain('Logrado')
+  })
+
+  it('un objetivo sin marcar sale de lo que se imprime y se envía', () => {
+    montar(<ReporteFamilia {...props()} />)
+    const caja = document.body.querySelector('input[type="checkbox"]')
+    act(() => { caja.click() })
+    const fila = caja.closest('.no-imprimir').parentElement
+    expect(fila.className).toBe('no-imprimir')
+  })
+})
