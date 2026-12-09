@@ -215,4 +215,17 @@ describe('reporte para la familia con varias terapias (caso Haim)', () => {
     const fila = caja.closest('.no-imprimir').parentElement
     expect(fila.className).toBe('no-imprimir')
   })
+
+  it('se puede generar de una sola disciplina: las demás no salen', () => {
+    montar(<ReporteFamilia {...props()} />)
+    const chip = [...document.body.querySelectorAll('button')].find((b) => b.textContent === 'Fonoaudiología')
+    act(() => { chip.click() })
+    const texto = document.body.textContent
+    expect(texto).toContain('Decir frases de tres palabras')
+    expect(texto).not.toContain('Sostener el lápiz')
+    expect(texto).not.toContain('Neyma Paniagua')
+    expect(texto).not.toContain('Idaira Castillo')
+    // Un solo bloque: solo hay un resumen que escribir.
+    expect(document.body.querySelectorAll('textarea[aria-label^="Resumen de"]').length).toBe(1)
+  })
 })

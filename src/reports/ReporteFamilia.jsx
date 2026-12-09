@@ -51,18 +51,29 @@ export default function ReporteFamilia({
   const [proximosPasos, setProximosPasos] = useState("");
   // Lo que la persona corrigio. Lo que no toco se sigue calculando, asi cambiar
   // las fechas actualiza el borrador sin pisar lo que ya escribio.
+  // "Todas" o una sola disciplina. Con una elegida, sesiones, objetivos, logros,
+  // asistencia y firma se calculan solo con ella: es un reporte de una terapia,
+  // breve, no el de toda la familia de terapias recortado.
+  const [especialidad, setEspecialidad] = useState("Todas");
   const [resumenes, setResumenes] = useState({});
   const [ediciones, setEdiciones] = useState({});
 
-  const sesiones = useMemo(
-    () => sesionesEnRango(sessions, child.id, desde, hasta),
-    [sessions, child.id, desde, hasta]
+  // Las disciplinas se toman de lo registrado y no de children.specialties,
+  // que se desactualiza (ver especialidadesDelPaciente).
+  const especialidades = useMemo(
+    () => especialidadesDelPaciente(child, sessions, objectives),
+    [child, sessions, objectives]
   );
 
-  const objetivos = useMemo(
-    () => objectives.filter((o) => o.childId === child.id),
-    [objectives, child.id]
-  );
+  const sesiones = useMemo(() => {
+    const enRango = sesionesEnRango(sessions, child.id, desde, hasta);
+    return especialidad === "Todas" ? enRango : enRango.filter((s) => s.specialty === especialidad);
+  }, [sessions, child.id, desde, hasta, especialidad]);
+
+  const objetivos = useMemo(() => {
+    const delNino = objectives.filter((o) => o.childId === child.id);
+    return especialidad === "Todas" ? delNino : delNino.filter((o) => o.area === especialidad);
+  }, [objectives, child.id, especialidad]);
 
   const bloques = useMemo(
     () => bloquesPorEspecialidad(child, sesiones, objetivos, users),
@@ -192,6 +203,8 @@ export default function ReporteFamilia({
         desde={desde} setDesde={setDesde}
         hasta={hasta} setHasta={setHasta}
         minDate={child.admissionDate}
+        especialidad={especialidad} setEspecialidad={setEspecialidad}
+        especialidades={especialidades}
         extra={
           <span style={{ fontSize: 11, color: T.inkFaint }}>
             {ultimoReporte
@@ -206,7 +219,7 @@ export default function ReporteFamilia({
         subtitulo={`${child.name} ${child.lastName}`}
         meta={[
           { etiqueta: "Período", valor: textoRango(desde, hasta) },
-          { etiqueta: "Especialidad", valor: especialidadesDelPaciente(child, sessions, objectives).join(", ") },
+          { etiqueta: "Especialidad", valor: especialidad === "Todas" ? especialidades.join(", ") : especialidad },
           { etiqueta: queAtienden.length > 1 ? "Especialistas" : "Especialista",
             valor: queAtienden.map((u) => u.name).join(" · ") },
           { etiqueta: "Fecha", valor: fmtDate(TODAY) },
