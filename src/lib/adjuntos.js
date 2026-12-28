@@ -18,8 +18,9 @@ export function nombreDelPdf(fields = {}) {
   return fields.pdfName || fields.pdfNombre || "documento.pdf";
 }
 
+// `archivoAparte`: el PDF existe pero la lista no lo trajo (ver db.getDocuments).
 export function tienePdf(fields) {
-  return !!datosDelPdf(fields);
+  return !!(datosDelPdf(fields) || fields?.archivoAparte);
 }
 
 // Convierte la data URL en un Blob.

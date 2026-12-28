@@ -145,6 +145,12 @@ export function dbDocumentToApp(d) {
     tutorId: d.tutor_id || null,
     schoolId: d.school_id, studentId: d.student_id }
 }
+// Un documento cuyo archivo se quedo en la base: `archivoAparte` es su id y el
+// PDF se pide al abrirlo.
+function dbDocumentoConArchivo(d) {
+  return { ...dbDocumentToApp(d), fields: { archivoAparte: d.id, pdfName: d.archivo_nombre } }
+}
+const SIN_EL_ARCHIVO = 'id,child_id,type,title,date,author_id,notes,school_id,student_id,tutor_id,archivo_nombre'
 // Un UPDATE que RLS rechaza no da error: devuelve cero filas y ya.
 //
 // Es la forma mas callada de perder un cambio. El aviso sale, la pantalla
@@ -498,10 +504,21 @@ export const db = {
     exigirQueTocaraAlgo(data, error, 'la planilla')
   },
 
+  // Dos consultas para no arrastrar los PDF: en base64 pesan megas y todos
+  // juntos tumbaban la carga de la aplicacion.
   async getDocuments() {
-    const { data, error } = await supabase.from('documents').select('*').order('date', { ascending: false })
+    const [enteros, conArchivo] = await Promise.all([
+      supabase.from('documents').select('*').is('archivo_nombre', null),
+      supabase.from('documents').select(SIN_EL_ARCHIVO).not('archivo_nombre', 'is', null),
+    ])
+    if (enteros.error || conArchivo.error) throw enteros.error || conArchivo.error
+    return [...enteros.data.map(dbDocumentToApp), ...conArchivo.data.map(dbDocumentoConArchivo)]
+      .sort((a, b) => (b.date || '').localeCompare(a.date || ''))
+  },
+  async getArchivoDeDocumento(id) {
+    const { data, error } = await supabase.from('documents').select('fields').eq('id', id).single()
     if (error) throw error
-    return data.map(dbDocumentToApp)
+    return data.fields || {}
   },
   async insertDocument(d) {
     const { error } = await supabase.from('documents').insert({
@@ -515,7 +532,9 @@ export const db = {
   async updateDocument(d) {
     const { data, error } = await supabase.from('documents').update({
       child_id: d.childId, type: d.type, title: d.title,
-      date: fecha(d.date), author_id: d.authorId, notes: d.notes, fields: d.fields || {},
+      date: fecha(d.date), author_id: d.authorId, notes: d.notes,
+      // Sin el archivo en la mano no se escribe `fields`: lo borraria.
+      ...(d.fields?.archivoAparte ? {} : { fields: d.fields || {} }),
     }).eq('id', d.id).select('id')
     exigirQueTocaraAlgo(data, error, 'el documento')
   },

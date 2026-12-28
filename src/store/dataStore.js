@@ -57,7 +57,7 @@ export const useDataStore = create((set, get) => ({
   // que los formularios sacan sus errores de validacion: para el usuario es el
   // mismo hecho — algo no se guardo — y verlo en dos sitios distintos segun de
   // donde venga el fallo no ayuda a nadie.
-  avisarFallo: (que, e) => avisar.error(que, e instanceof Error ? e : new Error(String(e))),
+  avisarFallo: (que, e) => avisar.error(que, e instanceof Error ? e : new Error(e?.message || String(e))),
 
   appLoading: false,
   // Distinto de appLoading: sigue en false hasta que la primera carga termina.

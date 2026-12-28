@@ -3,6 +3,7 @@ import { createPortal } from "react-dom";
 import { Download, ExternalLink, X } from "lucide-react";
 import { T } from "../theme.js";
 import { datosDelPdf, nombreDelPdf, pdfComoBlob } from "../lib/adjuntos.js";
+import { db } from "../supabase.js";
 
 // El PDF adjunto, dentro de la aplicación.
 //
@@ -16,9 +17,21 @@ import { datosDelPdf, nombreDelPdf, pdfComoBlob } from "../lib/adjuntos.js";
 // móvil y deja el PDF al lado del expediente en vez de en otra pestaña. Los
 // dos botones siguen estando para quien lo quiera aparte o guardado.
 export default function VisorPdf({ fields, titulo, onClose }) {
-  const datos = datosDelPdf(fields);
   const nombre = nombreDelPdf(fields);
   const [fallo, setFallo] = useState(null);
+  // La lista de documentos no trae los archivos: este se pide al abrirlo.
+  const aparte = datosDelPdf(fields) ? null : fields?.archivoAparte;
+  const [traido, setTraido] = useState(null);
+  const datos = datosDelPdf(fields) || datosDelPdf(traido || {});
+
+  useEffect(() => {
+    if (!aparte) return undefined;
+    let vigente = true;
+    db.getArchivoDeDocumento(aparte)
+      .then((f) => { if (vigente) setTraido(f); })
+      .catch(() => { if (vigente) setFallo("No se pudo traer el archivo. Cierra e inténtalo otra vez."); });
+    return () => { vigente = false; };
+  }, [aparte]);
 
   // Una data: URL no se puede navegar ni incrustar en algunos navegadores;
   // como blob: sí, y además la descarga sale con nombre de archivo.
@@ -99,7 +112,7 @@ export default function VisorPdf({ fields, titulo, onClose }) {
           background: "#fff", borderRadius: 10, color: T.inkSoft, fontSize: 14,
           padding: 24, textAlign: "center", lineHeight: 1.6,
         }}>
-          {fallo || "Este documento no tiene ningún PDF adjunto."}
+          {fallo || (aparte && !traido ? "Cargando el archivo…" : "Este documento no tiene ningún PDF adjunto.")}
         </div>
       )}
     </div>,
