@@ -46,16 +46,15 @@ export default function DetalleTerapeuta({ fila }) {
             {i.falta.length > 0 && <span style={{ color: T.apoyo }}> · falta {i.falta.join(", ")}</span>}
             {i.avisos.length > 0 && <span style={{ color: T.proceso }}> · {i.avisos.join(" · ")}</span>}
           </span>
-          {i.tipo === "evaluacion" ? <span style={{ width: 110 }}>{TIPOS_COBRO.evaluacion}</span> : (
-            <select
-              aria-label={`Tipo de cobro de ${i.nombreNino}`} value={i.tipoCobro}
-              onChange={(e) => guardarCobros([marcaDe(i, { tipoCobro: e.target.value })])}
-              style={{ ...inputStyle, width: 110, padding: "4px 6px", fontSize: 12.5 }}
-            >
-              <option value="paquete">{TIPOS_COBRO.paquete}</option>
-              <option value="individual">{TIPOS_COBRO.individual}</option>
-            </select>
-          )}
+          <select
+            aria-label={`Tipo de cobro de ${i.nombreNino}`} value={i.tipoCobro}
+            onChange={(e) => guardarCobros([marcaDe(i, { tipoCobro: e.target.value })])}
+            style={{ ...inputStyle, width: 150, padding: "4px 6px", fontSize: 12.5 }}
+          >
+            {i.tipos.map((t) => (
+              <option key={t} value={t}>{TIPOS_COBRO[t]}</option>
+            ))}
+          </select>
           <span style={{ width: 62, textAlign: "right", fontWeight: 700 }}>{dinero(i.monto)}</span>
           <label style={etiqueta}>
             <input type="checkbox" checked={i.cobrada} disabled={i.excluida}

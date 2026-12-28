@@ -8,7 +8,7 @@ import { useEffect, useMemo, useState } from "react";
 import { useDataStore } from "../store/dataStore.js";
 import { usePlanillaStore } from "../store/planillaStore.js";
 import { invocar } from "../lib/funciones.js";
-import { itemsDePlanilla } from "../lib/planilla.js";
+import { itemsDePlanilla, reglaDe, montoDe } from "../lib/planilla.js";
 // La misma lectura de la agenda que usa el agente de cumplimiento: si las dos
 // difirieran, la terapeuta veria una lista y recibiria otra por WhatsApp.
 import { sesionesPendientes } from "../../supabase/functions/_shared/cumplimiento.ts";
@@ -78,6 +78,6 @@ export function usePendientesDeAgenda(desde, hasta) {
 // Cuanto valdria una sesion que aun no existe.
 export function montoEstimado(childId, specialistId, { config, personas, tiposDeNino }) {
   const tipo = tiposDeNino.find((t) => t.childId === childId)?.tipoCobro || "paquete";
-  const pct = personas.find((p) => p.userId === specialistId)?.porcentaje ?? config.porcentaje;
-  return Math.round(config.tarifas[tipo] * pct) / 100;
+  const { porcentaje, tarifas } = reglaDe(specialistId, config, personas);
+  return montoDe(tarifas[tipo], porcentaje);
 }

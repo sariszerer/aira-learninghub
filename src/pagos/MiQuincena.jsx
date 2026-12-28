@@ -1,5 +1,5 @@
 /**
- * [INPUT]: depende de ./datos.js, de lib/planilla.js, de ./RegistroRapido.jsx y de los stores de sesion y datos
+ * [INPUT]: depende de ./datos.js, de lib/planilla.js, de ./RegistroRapido.jsx, ./MisTarifas.jsx y de los stores de sesion y datos
  * [OUTPUT]: exporta MiQuincena, la pantalla de cada terapeuta: cuanto puede ganar y que le falta
  * [POS]: ruta /quincena. Solo muestra lo de quien esta dentro; la vista de todo el equipo es PlanillaPanel.
  * [PROTOCOL]: Actualizar este encabezado al cambiar, luego revisar CLAUDE.md
@@ -18,6 +18,7 @@ import { fmtDate, fmtDateShort, contar } from "../lib/format.js";
 import { quincenaDe, quincenaVecina, diaDePago, resumenPorTerapeuta, pendientesDeExpediente, dinero } from "../lib/planilla.js";
 import { usePlanilla, usePendientesDeAgenda, montoEstimado, enPlanilla } from "./datos.js";
 import RegistroRapido from "./RegistroRapido.jsx";
+import MisTarifas from "./MisTarifas.jsx";
 
 export default function MiQuincena() {
   const esMovil = useEsMovil();
@@ -115,6 +116,7 @@ export default function MiQuincena() {
                   De lo registrado, {dinero(porCobrar.monto)} espera que administración confirme el cobro.
                 </div>
               )}
+              {enPlanilla(yo, personas) && <MisTarifas userId={yo.id} config={config} personas={personas} />}
             </Card>
 
             <Eyebrow>{pendientes.length ? `Te falta · ${contar(pendientes.length, "cosa", "cosas")}` : "Te falta"}</Eyebrow>

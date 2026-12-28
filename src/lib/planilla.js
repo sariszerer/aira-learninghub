@@ -1,7 +1,7 @@
 /**
  * [INPUT]: depende de sumarDias de ./semana.js y de tienePdf de ./adjuntos.js
  * [OUTPUT]: exporta CONFIG_INICIAL, quincenaDe, quincenaVecina, faltaEnSesion, faltaEnEvaluacion,
- *           diaDePago, quincenaAPagar, pendientesDeExpediente, itemsDePlanilla, resumenPorTerapeuta, lineasParaCerrar, dinero, planillaEnCsv
+ *           TIPOS_COBRO, TIPOS_DE_SESION, TIPOS_DE_EVALUACION, reglaDe, montoDe, tarifasQueAplican, diaDePago, quincenaAPagar, pendientesDeExpediente, itemsDePlanilla, resumenPorTerapeuta, lineasParaCerrar, dinero, planillaEnCsv
  * [POS]: unico sitio donde se decide que se paga y cuanto. MiQuincena y PlanillaPanel solo pintan lo que sale de aqui.
  * [PROTOCOL]: Actualizar este encabezado al cambiar, luego revisar CLAUDE.md
  */
@@ -10,7 +10,9 @@ import { tienePdf } from "./adjuntos.js";
 
 // ── Reglas ──────────────────────────────────────────────────────────────────
 // Cifras de Sarita (28/12/2026). Todas se editan desde la pantalla Planilla;
-// esto es solo con lo que arranca.
+// esto es solo con lo que arranca. Quien tiene otro porcentaje u otros precios
+// (psicologia, fonoaudiologia, Integracion Sensorial y TO) los lleva en su fila
+// de planilla_personas. Un tipo sin precio no le aplica a esa persona.
 export const CONFIG_INICIAL = {
   porcentaje: 35,
   tarifas: { paquete: 55, individual: 60, evaluacion: 100 },
@@ -19,7 +21,21 @@ export const CONFIG_INICIAL = {
   inicio: "2027-01-01",
 };
 
-export const TIPOS_COBRO = { paquete: "Paquete", individual: "Individual", evaluacion: "Evaluación" };
+export const TIPOS_COBRO = {
+  paquete: "Paquete", individual: "Individual",
+  evaluacion: "Evaluación", evaluacion_is: "Evaluación IS y TO",
+};
+export const TIPOS_DE_SESION = ["paquete", "individual"];
+export const TIPOS_DE_EVALUACION = ["evaluacion", "evaluacion_is"];
+
+// Lo general, con lo propio de cada persona encima.
+export function reglaDe(specialistId, config, personas = []) {
+  const p = personas.find((x) => x.userId === specialistId);
+  return {
+    porcentaje: Number(p?.porcentaje ?? config.porcentaje),
+    tarifas: { ...config.tarifas, ...p?.tarifas },
+  };
+}
 
 // ── Quincenas ───────────────────────────────────────────────────────────────
 // 1–15 y 16–fin de mes. Todo en texto AAAA-MM-DD, como semana.js.
@@ -86,6 +102,18 @@ export function pendientesDeExpediente(child, documents = [], objectives = []) {
 
 // ── Los conceptos ───────────────────────────────────────────────────────────
 const centavos = (n) => Math.round(n * 100) / 100;
+export const montoDe = (base, porcentaje) => centavos((base * porcentaje) / 100);
+
+// Lo que le aplica a una persona, con su parte. Paquete e individual al mismo
+// precio son una sola sesion para quien lo lee.
+export function tarifasQueAplican({ porcentaje, tarifas }) {
+  const sesiones = tarifas.paquete === tarifas.individual
+    ? [["Sesión", tarifas.paquete]]
+    : [["Sesión de paquete", tarifas.paquete], ["Sesión individual", tarifas.individual]];
+  return [...sesiones, ["Evaluación", tarifas.evaluacion], ["Evaluación de Integración Sensorial y TO", tarifas.evaluacion_is]]
+    .filter(([, base]) => base != null)
+    .map(([nombre, base]) => ({ nombre, base, monto: montoDe(base, porcentaje) }));
+}
 const nombreNino = (c) => (c ? `${c.name} ${c.lastName || ""}`.trim() : "Paciente borrado");
 
 export const refDe = (tipo, id) => `${tipo}:${id}`;
@@ -101,18 +129,19 @@ export function itemsDePlanilla(datos, config = CONFIG_INICIAL) {
   const nino = new Map(children.map((c) => [c.id, c]));
   const cobro = new Map(cobros.map((c) => [c.ref, c]));
   const pagada = new Map(lineas.map((l) => [l.ref, l]));
-  const porcentajeDe = new Map(personas.filter((p) => p.porcentaje != null).map((p) => [p.userId, Number(p.porcentaje)]));
   const tipoDeNino = new Map(tiposDeNino.map((t) => [t.childId, t.tipoCobro]));
 
   const armar = ({ tipo, registro, specialistId, fecha, falta, avisos }) => {
     const ref = refDe(tipo, registro.id);
     const marca = cobro.get(ref) || {};
-    const tipoCobro = tipo === "evaluacion"
-      ? "evaluacion"
-      : marca.tipoCobro || tipoDeNino.get(registro.childId) || "paquete";
+    const { porcentaje, tarifas } = reglaDe(specialistId, config, personas);
+    const tipos = (tipo === "sesion" ? TIPOS_DE_SESION : TIPOS_DE_EVALUACION).filter((t) => tarifas[t] != null);
+    // Manda lo que marco administracion; despues, lo que dice el registro. Un
+    // tipo que a esta persona no le aplica cae en el primero.
+    const elegido = marca.tipoCobro || (tipo === "sesion" ? tipoDeNino.get(registro.childId) : registro.fields?.tipoEvaluacion);
+    const tipoCobro = tipos.includes(elegido) ? elegido : tipos[0];
     const yaPagada = pagada.get(ref);
-    const porcentaje = porcentajeDe.get(specialistId) ?? config.porcentaje;
-    const base = config.tarifas[tipoCobro];
+    const base = tarifas[tipoCobro];
     const estado = yaPagada ? "pagada"
       : marca.excluida ? "excluida"
       : falta.length ? "incompleta"
@@ -120,9 +149,9 @@ export function itemsDePlanilla(datos, config = CONFIG_INICIAL) {
     return {
       ref, tipo, registro, specialistId, fecha, estado, falta, avisos,
       childId: registro.childId, nombreNino: nombreNino(nino.get(registro.childId)),
-      tipoCobro, base, porcentaje,
+      tipoCobro, tipos, base, porcentaje,
       // Lo pagado muestra lo que se pago, aunque las tarifas cambien despues.
-      monto: yaPagada ? Number(yaPagada.monto) : centavos((base * porcentaje) / 100),
+      monto: yaPagada ? Number(yaPagada.monto) : montoDe(base, porcentaje),
       cobrada: !!marca.cobrada, excluida: !!marca.excluida,
       // Lo que se eligio a mano para ESTE concepto. Se guarda aparte de
       // tipoCobro para que confirmar un cobro no congele el tipo del nino.

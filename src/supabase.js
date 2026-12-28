@@ -474,7 +474,7 @@ export const db = {
     ])
     return {
       config: config[0]?.valor || null,
-      personas: personas.map((p) => ({ userId: p.user_id, enPlanilla: p.en_planilla, porcentaje: p.porcentaje })),
+      personas: personas.map((p) => ({ userId: p.user_id, enPlanilla: p.en_planilla, porcentaje: p.porcentaje, tarifas: p.tarifas })),
       tiposDeNino: ninos.map((n) => ({ childId: n.child_id, tipoCobro: n.tipo_cobro })),
       cobros: cobros.map((c) => ({ ref: c.ref, specialistId: c.specialist_id, cobrada: c.cobrada, excluida: c.excluida, tipoCobro: c.tipo_cobro })),
       lineas: lineas.map((l) => ({ ref: l.ref, planillaId: l.planilla_id, specialistId: l.specialist_id, fecha: l.fecha, concepto: l.concepto, monto: Number(l.monto) })),
@@ -486,7 +486,7 @@ export const db = {
     if (error) throw error
   },
   async guardarPersonaPlanilla(p) {
-    const { error } = await supabase.from('planilla_personas').upsert({ user_id: p.userId, en_planilla: p.enPlanilla, porcentaje: p.porcentaje ?? null })
+    const { error } = await supabase.from('planilla_personas').upsert({ user_id: p.userId, en_planilla: p.enPlanilla, porcentaje: p.porcentaje ?? null, tarifas: p.tarifas ?? null })
     if (error) throw error
   },
   async guardarTipoDeNino(childId, tipoCobro) {

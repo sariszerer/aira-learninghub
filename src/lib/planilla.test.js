@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import {
   CONFIG_INICIAL, quincenaDe, quincenaVecina, faltaEnSesion, faltaEnEvaluacion,
-  diaDePago, quincenaAPagar, pendientesDeExpediente, itemsDePlanilla, resumenPorTerapeuta, lineasParaCerrar, planillaEnCsv,
+  diaDePago, quincenaAPagar, pendientesDeExpediente, reglaDe, tarifasQueAplican, itemsDePlanilla, resumenPorTerapeuta, lineasParaCerrar, planillaEnCsv,
 } from './planilla.js'
 
 const CONFIG = { ...CONFIG_INICIAL, inicio: '2027-01-01' }
@@ -47,6 +47,29 @@ describe('lo que se paga', () => {
   })
   it('una persona puede tener otro porcentaje', () => {
     expect(uno({ sessions: [ses()], personas: [{ userId: 'u1', porcentaje: 40 }] }).monto).toBe(22)
+  })
+  it('psicología y fono: 50 %, con sus precios', () => {
+    const psico = [{ userId: 'u1', porcentaje: '50.00', tarifas: { paquete: 80, individual: 80 } }]
+    expect(uno({ sessions: [ses()], personas: psico }).monto).toBe(40)
+    expect(uno({ sessions: [ses()], personas: psico, tiposDeNino: [{ childId: 'c1', tipoCobro: 'individual' }] }).monto).toBe(40)
+    const fono = [{ userId: 'u1', porcentaje: 50, tarifas: null }]
+    expect(uno({ sessions: [ses()], personas: fono }).monto).toBe(27.5)
+    expect(uno({ sessions: [ses()], personas: fono, tiposDeNino: [{ childId: 'c1', tipoCobro: 'individual' }] }).monto).toBe(30)
+  })
+  it('a cada quien se le muestra solo lo que le aplica', () => {
+    const ver = (p) => tarifasQueAplican(reglaDe('u1', CONFIG, p)).map((t) => `${t.nombre}=${t.monto}`)
+    expect(ver([{ userId: 'u1', tarifas: { evaluacion_is: 250 } }])).toEqual(
+      ['Sesión de paquete=19.25', 'Sesión individual=21', 'Evaluación=35', 'Evaluación de Integración Sensorial y TO=87.5'])
+    expect(ver([{ userId: 'u1', porcentaje: 50, tarifas: { paquete: 80, individual: 80 } }])).toEqual(['Sesión=40', 'Evaluación=50'])
+    expect(ver([{ userId: 'u1', porcentaje: 50 }])).toEqual(['Sesión de paquete=27.5', 'Sesión individual=30', 'Evaluación=50'])
+  })
+  it('la evaluación de integración sensorial y TO vale $250', () => {
+    const doc = { id: 'd1', childId: 'c1', type: 'evaluacion', authorId: 'u1', date: '2027-01-05', fields: { pdfPath: 'd1/x.pdf', tipoEvaluacion: 'evaluacion_is' } }
+    const personas = [{ userId: 'u1', tarifas: { evaluacion_is: 250 } }]
+    expect(uno({ documents: [doc], personas })).toMatchObject({ tipoCobro: 'evaluacion_is', monto: 87.5 })
+    expect(uno({ documents: [doc], personas, cobros: [{ ref: 'evaluacion:d1', tipoCobro: 'evaluacion' }] }).monto).toBe(35)
+    // Sin ese precio se paga como evaluación corriente.
+    expect(uno({ documents: [doc] })).toMatchObject({ tipoCobro: 'evaluacion', monto: 35 })
   })
   it('el no-show se cobra sin escribir nada', () => {
     const vacia = { attendance: 'no_show', objectivesWorked: [], activities: [], observation: '', nextSteps: '' }
