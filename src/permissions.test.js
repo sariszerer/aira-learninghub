@@ -6,10 +6,10 @@ const usuario = (perms, extra = {}) => ({
 })
 
 describe('PERMISSIONS', () => {
-  it('tiene 46 claves únicas', () => {
+  it('tiene 47 claves únicas', () => {
     const keys = PERMISSIONS.map(p => p.key)
-    expect(keys).toHaveLength(46)
-    expect(new Set(keys).size).toBe(46)
+    expect(keys).toHaveLength(47)
+    expect(new Set(keys).size).toBe(47)
   })
 
   it('cada permiso declara grupo y descripción no vacíos', () => {
@@ -292,6 +292,8 @@ describe('ROLES — matriz semilla', () => {
       'workplan:create', 'workplan:view',
       // Agentes (2026-12-01)
       'content:manage', 'opportunity:manage', 'reminders:manage', 'suggestion:generate', 'whatsapp:manage',
+      // Planilla (2026-12-28): solo administracion
+      'planilla:manage',
     ].sort())
   })
 

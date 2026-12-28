@@ -22,6 +22,8 @@ import ConexionWhatsApp from "./whatsapp/ConexionWhatsApp.jsx";
 import CumplimientoPanel from "./agentes/CumplimientoPanel.jsx";
 import ActividadPanel from "./agentes/ActividadPanel.jsx";
 import PreguntaPanel from "./agentes/PreguntaPanel.jsx";
+import MiQuincena from "./pagos/MiQuincena.jsx";
+import PlanillaPanel from "./pagos/PlanillaPanel.jsx";
 import SugerenciasPanel from "./agentes/SugerenciasPanel.jsx";
 import OportunidadesPanel from "./agentes/OportunidadesPanel.jsx";
 import ContenidoPanel from "./agentes/ContenidoPanel.jsx";
@@ -220,7 +222,7 @@ export default function App() {
           currentUser.home === "tutor" ? (
             <TutorAiraHome user={currentUser} onOpenChild={openChild} />
           ) : currentUser.home === "especialista" ? (
-            <SpecialistHome user={currentUser} onOpenChild={openChild} />
+            <SpecialistHome user={currentUser} onOpenChild={openChild} onVerQuincena={() => navigate("/quincena")} />
           ) : currentUser.home === "clinico" ? (
             <ClinicalDirectorHome user={currentUser} onOpenChild={openChild} />
           ) : currentUser.home === "admin" ? (
@@ -265,6 +267,12 @@ export default function App() {
         } />
         <Route path="/cumplimiento" element={
           can(currentUser, "reminders:manage") ? <CumplimientoPanel /> : <Navigate to="/" replace />
+        } />
+        <Route path="/quincena" element={
+          can(currentUser, "session:create") ? <MiQuincena /> : <Navigate to="/" replace />
+        } />
+        <Route path="/planilla" element={
+          can(currentUser, "planilla:manage") ? <PlanillaPanel /> : <Navigate to="/" replace />
         } />
         <Route path="/pregunta" element={
           can(currentUser, "reminders:manage") ? <PreguntaPanel /> : <Navigate to="/" replace />

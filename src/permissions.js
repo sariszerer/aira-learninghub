@@ -72,6 +72,8 @@ export const PERMISSIONS = [
   { key: 'reminders:manage',        grupo: 'Administración',     descripcion: 'Ver y configurar el agente de cumplimiento' },
   { key: 'opportunity:manage',      grupo: 'Administración',     descripcion: 'Ver y decidir oportunidades de relaciones públicas' },
   { key: 'content:manage',          grupo: 'Administración',     descripcion: 'Usar el agente de contenido educativo' },
+  // Solo administracion: la planilla dice cuanto gana cada persona.
+  { key: 'planilla:manage',         grupo: 'Administración',     descripcion: 'Ver y cerrar la planilla de pagos' },
 ]
 
 // Qué campo identifica al dueño, por tipo de recurso. El tipo se deduce del
@@ -157,7 +159,7 @@ export const ROLES = {
       // que solo se monta para shadow
       'user:manage', 'role:manage',
       'suggestion:generate', 'whatsapp:manage', 'reminders:manage',
-      'opportunity:manage', 'content:manage',
+      'opportunity:manage', 'content:manage', 'planilla:manage',
     ],
   },
 

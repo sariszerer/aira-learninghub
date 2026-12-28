@@ -157,6 +157,10 @@ export const useDataStore = create((set, get) => ({
       observation: payload.observation,
       nextSteps: payload.nextSteps,
       attendance: payload.attendance || 'asistio',
+      // Sin estas dos, "Suplencia" y "Co-terapia" se elegian en el asistente y
+      // no llegaban a la base: la sesion se guardaba como dada a solas.
+      modalidad: payload.modalidad || '',
+      conEspecialista: payload.conEspecialista || null,
       createdAt: new Date().toISOString(),
     }
     set((s) => ({ sessions: [...s.sessions, newSession] }))

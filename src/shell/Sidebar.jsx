@@ -2,11 +2,11 @@ import React, { useMemo, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import {
   LayoutGrid, Users, ClipboardList, User, LogOut,
-  PanelLeftClose, PanelLeftOpen, ChevronDown, ShieldCheck,
+  PanelLeftClose, PanelLeftOpen, ChevronDown, ShieldCheck, Wallet, Banknote,
   Sparkles, BellRing, Activity, MessagesSquare, Megaphone, BookOpen, MessageCircle, Images, PenSquare,
 } from "lucide-react";
 import { T } from "../theme.js";
-import { can, visibleChildren } from "../permissions.js";
+import { can, visibleChildren, atiendePacientes } from "../permissions.js";
 import { useAuthStore } from "../store/authStore.js";
 import { useDataStore } from "../store/dataStore.js";
 import { auth } from "../supabase.js";
@@ -58,6 +58,8 @@ export default function Sidebar({ abierto, onAlternar }) {
         { to: "/pacientes?estado=inactivo", label: "Inactivos", cuenta: conteos.inactivos },
       ],
     },
+    ...(atiendePacientes(currentUser) ? [{ to: "/quincena", label: "Mi quincena", icon: Wallet, permiso: "session:create" }] : []),
+    { to: "/planilla", label: "Planilla", icon: Banknote, permiso: "planilla:manage" },
     { to: "/gabinete", label: "Gabinete", icon: ClipboardList, permiso: "gabinete:view" },
     { to: "/especialistas", label: "Especialistas", icon: User, permiso: "user:manage" },
     { to: "/roles", label: "Roles", icon: ShieldCheck, permiso: "role:manage" },

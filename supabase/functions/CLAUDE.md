@@ -18,7 +18,7 @@ Edge Functions de AIRA (Deno). Se despliegan con la CLI de Supabase, que empaque
 - `http.ts` — CORS, `json`, `servir`, `exigirPermiso` (sesión + `has_perm`), `clienteServicio`, `esCron`, `enSegundoPlano`.
 - `whatsappQr.ts` — cliente del servidor de WhatsApp QR de AIRA (ionos2). Usa el token de la instancia, no la llave maestra.
 - `telefono.ts` — normaliza números y remitentes de WhatsApp (puro, probado).
-- `cumplimiento.ts` — lee títulos «Niño - Terapeuta», detecta sesiones sin registrar, niveles y mensajes (puro, probado).
+- `cumplimiento.ts` — lee títulos «Niño - Terapeuta», detecta sesiones sin registrar, niveles y mensajes (puro, probado). Lo importa también el navegador (`src/pagos/datos.js`): sin APIs de Deno.
 - `seudonimo.ts` — quita nombres de un texto antes de mandarlo a la IA, y `crearClaves` cambia nombres de niños por claves [N01] y de vuelta (puro, probado).
 - `google.ts` — token de la cuenta de servicio y lectura del calendario.
 - `claude.ts` — Claude Haiku 5.5 (sin `fallbacks`: Haiku no los tiene); `pedirResultado` entrega por herramienta con esquema estricto y búsqueda web básica opcional; `conversar` es el chat con herramientas propias.

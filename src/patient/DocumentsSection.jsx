@@ -23,6 +23,14 @@ function DocumentsSection({ type, documents, users, onAdd, onUpdateDocument, cur
 
   const startEdit = (d) => { setEditingId(d.id); setEditNotes(d.notes || ""); setExpandedId(d.id); };
   const saveEdit = (d) => { if (onUpdateDocument) onUpdateDocument({ ...d, notes: editNotes }); setEditingId(null); };
+  // Una evaluacion escrita como texto se completa adjuntando su PDF, sin crear
+  // un segundo documento.
+  const adjuntar = (d, file) => {
+    if (!file) return;
+    const lector = new FileReader();
+    lector.onload = () => onUpdateDocument({ ...d, fields: { ...d.fields, pdfData: lector.result, pdfName: file.name } });
+    lector.readAsDataURL(file);
+  };
 
   return (
     <div>
@@ -64,6 +72,16 @@ function DocumentsSection({ type, documents, users, onAdd, onUpdateDocument, cur
                         }}>
                         Ver PDF
                       </button>
+                    )}
+                    {type === "evaluacion" && !isPdf && canEdit && onUpdateDocument && (
+                      <label style={{
+                        fontSize: 12, color: T.brand, cursor: "pointer", padding: "4px 8px",
+                        border: `1px solid ${T.border}`, borderRadius: 6, fontWeight: 600,
+                      }}>
+                        Adjuntar PDF
+                        <input type="file" accept=".pdf" style={{ display: "none" }}
+                          onChange={(e) => adjuntar(d, e.target.files[0])} />
+                      </label>
                     )}
                     {canEdit && !isEditing && (
                       <Btn variant="secondary" size="sm" onClick={() => startEdit(d)}>Editar</Btn>

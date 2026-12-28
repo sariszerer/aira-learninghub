@@ -1,5 +1,6 @@
 // Qué sesiones se dieron y no se registraron. Puro: sin red ni base. Lo usa la
-// función recordatorios y lo prueba vitest (cumplimiento.test.ts).
+// función recordatorios y lo prueba vitest (cumplimiento.test.ts). El navegador
+// también lo importa (src/pagos/datos.js): no añadir APIs de Deno.
 //
 // La agenda del centro no tiene un campo de terapeuta ni de paciente: todo va
 // en el título, "Niño - Terapeuta" ("Haim - Sarita", "Asher - Mavi"). Leerlo es
