@@ -6,10 +6,11 @@ import { Eyebrow } from "../ui/index.js";
 import TodaySchedule from "./TodaySchedule.jsx";
 import CalendarAgenda from "./CalendarAgenda.jsx";
 import ChildCard from "./ChildCard.jsx";
+import AvisoQuincena from "../pagos/AvisoQuincena.jsx";
 import { useDataStore } from "../store/dataStore.js";
 import { useEsMovil, paddingPagina } from "../lib/pantalla.js";
 
-function SpecialistHome({ user, onOpenChild }) {
+function SpecialistHome({ user, onOpenChild, onVerQuincena }) {
   const esMovil = useEsMovil();
   const children = useDataStore((s) => s.children);
   const users = useDataStore((s) => s.users);
@@ -33,6 +34,8 @@ function SpecialistHome({ user, onOpenChild }) {
           {myChildren.length} paciente{myChildren.length !== 1 ? "s" : ""} asignado{myChildren.length !== 1 ? "s" : ""}
         </div>
       </div>
+
+      <AvisoQuincena onVer={onVerQuincena} />
 
       <CalendarAgenda children={myChildren} onOpenChild={onOpenChild} />
       <TodaySchedule childrenToday={childrenToday} onOpenChild={onOpenChild} />

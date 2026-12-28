@@ -53,6 +53,9 @@ export function dbUserToApp(u) {
     whatsappOptInAt: u.whatsapp_opt_in_at || null,
     debeCambiarClave: u.debe_cambiar_clave === true,
     activo: u.activo !== false,
+    // Como aparece en los titulos del calendario ("Mavi"): sin esto la agenda
+    // no se reconoce como suya y no se le puede decir que le falta registrar.
+    aliasAgenda: u.alias_agenda || [],
   }
 }
 export function dbRoleToApp(r) {
@@ -124,6 +127,17 @@ export function dbSessionToApp(s) {
     observation: s.observation, nextSteps: s.next_steps, createdAt: s.created_at,
     attendance: s.attendance || 'asistio',
     modalidad: s.modalidad || '', conEspecialista: s.con_especialista || null }
+}
+// PostgREST devuelve como mucho 1000 filas. Para pagos eso no es un detalle:
+// una linea pagada que no llega se volveria a ofrecer como pendiente.
+async function leerTodo(tabla, orden) {
+  const filas = []
+  for (let de = 0; ; de += 1000) {
+    const { data, error } = await supabase.from(tabla).select('*').order(orden).range(de, de + 999)
+    if (error) throw error
+    filas.push(...data)
+    if (data.length < 1000) return filas
+  }
 }
 export function dbDocumentToApp(d) {
   return { id: d.id, childId: d.child_id, type: d.type, title: d.title,
@@ -439,6 +453,51 @@ export const db = {
     }).eq('id', s.id).select('id')
     exigirQueTocaraAlgo(data, error, 'la sesión')
   },
+  // ── Planilla ──────────────────────────────────────────────────────────────
+  // RLS decide cuanto vuelve: la terapeuta recibe lo suyo, administracion todo.
+  async getPlanilla() {
+    const [config, personas, ninos, cobros, lineas, planillas] = await Promise.all([
+      leerTodo('planilla_config', 'id'), leerTodo('planilla_personas', 'user_id'),
+      leerTodo('planilla_ninos', 'child_id'), leerTodo('planilla_cobros', 'ref'),
+      leerTodo('planilla_lineas', 'ref'), leerTodo('planillas', 'desde'),
+    ])
+    return {
+      config: config[0]?.valor || null,
+      personas: personas.map((p) => ({ userId: p.user_id, enPlanilla: p.en_planilla, porcentaje: p.porcentaje })),
+      tiposDeNino: ninos.map((n) => ({ childId: n.child_id, tipoCobro: n.tipo_cobro })),
+      cobros: cobros.map((c) => ({ ref: c.ref, specialistId: c.specialist_id, cobrada: c.cobrada, excluida: c.excluida, tipoCobro: c.tipo_cobro })),
+      lineas: lineas.map((l) => ({ ref: l.ref, planillaId: l.planilla_id, specialistId: l.specialist_id, fecha: l.fecha, concepto: l.concepto, monto: Number(l.monto) })),
+      planillas: planillas.map((p) => ({ id: p.id, desde: p.desde, hasta: p.hasta, total: Number(p.total), cerradaEn: p.cerrada_en })),
+    }
+  },
+  async guardarConfigPlanilla(valor) {
+    const { error } = await supabase.from('planilla_config').upsert({ id: 'actual', valor, updated_at: new Date().toISOString() })
+    if (error) throw error
+  },
+  async guardarPersonaPlanilla(p) {
+    const { error } = await supabase.from('planilla_personas').upsert({ user_id: p.userId, en_planilla: p.enPlanilla, porcentaje: p.porcentaje ?? null })
+    if (error) throw error
+  },
+  async guardarTipoDeNino(childId, tipoCobro) {
+    const { error } = await supabase.from('planilla_ninos').upsert({ child_id: childId, tipo_cobro: tipoCobro })
+    if (error) throw error
+  },
+  async guardarCobros(cobros) {
+    const { error } = await supabase.from('planilla_cobros').upsert(cobros.map((c) => ({
+      ref: c.ref, specialist_id: c.specialistId, cobrada: !!c.cobrada, excluida: !!c.excluida,
+      tipo_cobro: c.tipoCobro || null, updated_at: new Date().toISOString(),
+    })))
+    if (error) throw error
+  },
+  async cerrarPlanilla(desde, hasta, lineas) {
+    const { error } = await supabase.rpc('cerrar_planilla', { p_desde: desde, p_hasta: hasta, p_lineas: lineas })
+    if (error) throw error
+  },
+  async borrarPlanilla(id) {
+    const { data, error } = await supabase.from('planillas').delete().eq('id', id).select('id')
+    exigirQueTocaraAlgo(data, error, 'la planilla')
+  },
+
   async getDocuments() {
     const { data, error } = await supabase.from('documents').select('*').order('date', { ascending: false })
     if (error) throw error
