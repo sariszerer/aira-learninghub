@@ -1,4 +1,4 @@
-import React, { useState, useRef } from "react";
+import React, { useState, useRef, useEffect } from "react";
 import { T, inputStyle, TODAY } from "../../theme.js";
 import { DOC_TYPES } from "../../constants.js";
 import { Btn, Modal, ModalHeader, FieldLabel } from "../../ui/index.js";
@@ -6,6 +6,9 @@ import { FileText, Upload } from "lucide-react";
 import { avisar } from "../../store/avisosStore.js";
 import { queFalta } from "../../lib/validacion.js";
 import { PESO_MAXIMO_PDF } from "../../lib/adjuntos.js";
+import { TIPOS_DE_EVALUACION, reglaDe } from "../../lib/planilla.js";
+import { useAuthStore } from "../../store/authStore.js";
+import { usePlanillaStore } from "../../store/planillaStore.js";
 
 // meta llega desde fuera cuando el tipo no vive en DOC_TYPES: los documentos de
 // gabinete cuelgan de un colegio y tienen su propio catalogo, pero el modal de
@@ -19,6 +22,15 @@ function AddDocumentModal({ type, meta: metaExterna, onClose, onSave }) {
   const [mode, setMode] = useState(type === "evaluacion" ? "pdf" : "text"); // "text" | "pdf"
   const [pdfFile, setPdfFile] = useState(null);
   const [pdfData, setPdfData] = useState(null);
+  // Decide cuanto se le paga a quien la sube; administracion puede corregirlo.
+  // Solo se pregunta a quien tiene precio de Integracion Sensorial y TO.
+  const [tipoEvaluacion, setTipoEvaluacion] = useState("evaluacion");
+  const yo = useAuthStore((s) => s.currentUser);
+  const config = usePlanillaStore((s) => s.config);
+  const personas = usePlanillaStore((s) => s.personas);
+  const cargarPlanilla = usePlanillaStore((s) => s.cargar);
+  const pideTipo = type === "evaluacion" && reglaDe(yo?.id, config, personas).tarifas.evaluacion_is != null;
+  useEffect(() => { if (type === "evaluacion") cargarPlanilla(); }, [type, cargarPlanilla]);
   const fileRef = useRef();
 
   const handlePdf = (e) => {
@@ -38,7 +50,10 @@ function AddDocumentModal({ type, meta: metaExterna, onClose, onSave }) {
       [mode !== "pdf" || !!pdfFile, "el PDF"],
     ]);
     if (falta) { avisar.error(falta); return; }
-    const fields = mode === "pdf" && pdfData ? { pdfData, pdfName: pdfFile?.name } : {};
+    const fields = {
+      ...(mode === "pdf" && pdfData ? { pdfData, pdfName: pdfFile?.name } : {}),
+      ...(pideTipo ? { tipoEvaluacion } : {}),
+    };
     onSave({ type, title: title.trim(), date, notes: notes.trim(), fields });
   };
 
@@ -55,6 +70,17 @@ function AddDocumentModal({ type, meta: metaExterna, onClose, onSave }) {
             Subir PDF
           </button>
         </div>
+        {pideTipo && (
+          <div>
+            <FieldLabel>Tipo de evaluación</FieldLabel>
+            <select aria-label="Tipo de evaluación" value={tipoEvaluacion} onChange={(e) => setTipoEvaluacion(e.target.value)}
+              style={{ ...inputStyle, width: "100%", boxSizing: "border-box" }}>
+              {TIPOS_DE_EVALUACION.map((t) => (
+                <option key={t} value={t}>{t === "evaluacion" ? "Evaluación" : "Integración Sensorial y TO"}</option>
+              ))}
+            </select>
+          </div>
+        )}
         <div>
           <FieldLabel>Título</FieldLabel>
           <input value={title} onChange={(e) => setTitle(e.target.value)} placeholder={`Ej: ${meta.label} inicial`} style={{ ...inputStyle, width: "100%", boxSizing: "border-box" }} />

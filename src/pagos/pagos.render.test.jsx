@@ -9,6 +9,7 @@ const db = vi.hoisted(() => ({
   planilla: null,
   getPlanilla: vi.fn(), guardarCobros: vi.fn(async () => {}), cerrarPlanilla: vi.fn(async () => {}),
   insertSession: vi.fn(async () => {}), updateSession: vi.fn(async () => {}),
+  guardarPersonaPlanilla: vi.fn(async () => {}),
 }))
 const invocar = vi.hoisted(() => vi.fn())
 
@@ -23,6 +24,8 @@ const { usePlanillaStore } = await import('../store/planillaStore.js')
 const MiQuincena = (await import('./MiQuincena.jsx')).default
 const PlanillaPanel = (await import('./PlanillaPanel.jsx')).default
 const DocumentsSection = (await import('../patient/DocumentsSection.jsx')).default
+const AjustesPlanilla = (await import('./AjustesPlanilla.jsx')).default
+const AddDocumentModal = (await import('../patient/modals/AddDocumentModal.jsx')).default
 
 window.matchMedia = () => ({ matches: false, addEventListener() {}, removeEventListener() {} })
 
@@ -163,5 +166,57 @@ describe('Evaluación escrita como texto', () => {
     await vi.waitFor(() => expect(guardar).toHaveBeenCalledWith(expect.objectContaining({
       id: 'd1', fields: expect.objectContaining({ pdfName: 'informe.pdf' }),
     })))
+  })
+})
+
+// React escucha el valor por el setter nativo: asignar .value a secas no avisa.
+const escribir = async (campo, valor, eventoDom) => {
+  const proto = campo.tagName === 'SELECT' ? window.HTMLSelectElement.prototype : window.HTMLInputElement.prototype
+  await act(async () => {
+    Object.getOwnPropertyDescriptor(proto, 'value').set.call(campo, valor)
+    campo.dispatchEvent(new Event(eventoDom, { bubbles: true }))
+  })
+}
+
+describe('Tarifas por persona', () => {
+  it('guarda lo propio sin perder lo que ya tenía', async () => {
+    usePlanillaStore.setState({
+      estado: 'listo', config: { porcentaje: 35, tarifas: { paquete: 55, individual: 60, evaluacion: 100, evaluacion_is: 250 }, inicio: '2027-01-01' },
+      personas: [{ userId: 't1', enPlanilla: true, porcentaje: 50, tarifas: { individual: 80 } }],
+    })
+    await montar(<AjustesPlanilla />)
+    const paquete = [...caja.querySelectorAll('label')].find((l) => l.textContent === 'Paquete $').querySelector('input')
+    await escribir(paquete, '80', 'focusout')
+    expect(db.guardarPersonaPlanilla).toHaveBeenCalledWith({
+      userId: 't1', enPlanilla: true, porcentaje: 50, tarifas: { individual: 80, paquete: 80 },
+    })
+  })
+})
+
+describe('Tipo de evaluación', () => {
+  it('quien la sube marca si es de integración sensorial y TO', async () => {
+    const onSave = vi.fn()
+    db.getPlanilla.mockResolvedValue({ ...VACIA, personas: [{ userId: 't1', enPlanilla: true, tarifas: { evaluacion_is: 250 } }] })
+    await montar(<AddDocumentModal type="evaluacion" onClose={() => {}} onSave={onSave} />)
+    await escribir(caja.ownerDocument.querySelector('select[aria-label="Tipo de evaluación"]'), 'evaluacion_is', 'change')
+    const botones = () => [...document.querySelectorAll('button')]
+    await act(async () => { botones().find((b) => b.textContent === 'Texto / Notas').click() })
+    await escribir(document.querySelector('input[placeholder^="Ej:"]'), 'Evaluación TO', 'input')
+    await act(async () => { botones().find((b) => b.textContent === 'Guardar').click() })
+    expect(onSave).toHaveBeenCalledWith(expect.objectContaining({ fields: { tipoEvaluacion: 'evaluacion_is' } }))
+  })
+})
+
+describe('Lo que le aplica a cada terapeuta', () => {
+  it('quien no tiene precio de IS y TO no ve la pregunta', async () => {
+    await montar(<AddDocumentModal type="evaluacion" onClose={() => {}} onSave={() => {}} />)
+    expect(document.querySelector('select[aria-label="Tipo de evaluación"]')).toBeNull()
+  })
+  it('Mi quincena muestra su porcentaje y sus precios', async () => {
+    db.getPlanilla.mockResolvedValue({ ...VACIA, personas: [{ userId: 't1', enPlanilla: true, porcentaje: 50, tarifas: { paquete: 80, individual: 80 } }] })
+    await montar(<MiQuincena />)
+    expect(caja.textContent).toContain('Recibes el 50%')
+    expect(caja.textContent).toContain('$40.00')
+    expect(caja.textContent).not.toContain('Integración Sensorial')
   })
 })
