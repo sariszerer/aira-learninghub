@@ -5,6 +5,7 @@ import { Btn, Modal, ModalHeader, FieldLabel } from "../../ui/index.js";
 import { FileText, Upload } from "lucide-react";
 import { avisar } from "../../store/avisosStore.js";
 import { queFalta } from "../../lib/validacion.js";
+import { PESO_MAXIMO_PDF } from "../../lib/adjuntos.js";
 
 // meta llega desde fuera cuando el tipo no vive en DOC_TYPES: los documentos de
 // gabinete cuelgan de un colegio y tienen su propio catalogo, pero el modal de
@@ -23,6 +24,7 @@ function AddDocumentModal({ type, meta: metaExterna, onClose, onSave }) {
   const handlePdf = (e) => {
     const file = e.target.files[0];
     if (!file) return;
+    if (file.size > PESO_MAXIMO_PDF) { avisar.error("No se pudo adjuntar el PDF", "Pesa más de 25 MB. Comprímelo antes de subirlo."); return; }
     setPdfFile(file);
     if (!title) setTitle(file.name.replace(/\.pdf$/i, ""));
     const reader = new FileReader();

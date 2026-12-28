@@ -19,24 +19,28 @@ import { db } from "../supabase.js";
 export default function VisorPdf({ fields, titulo, onClose }) {
   const nombre = nombreDelPdf(fields);
   const [fallo, setFallo] = useState(null);
-  // La lista de documentos no trae los archivos: este se pide al abrirlo.
-  const aparte = datosDelPdf(fields) ? null : fields?.archivoAparte;
+  // El archivo casi nunca viene en la mano: se pide al abrirlo.
+  const enMano = datosDelPdf(fields);
+  const ruta = enMano ? undefined : fields?.pdfPath;
+  const aparte = enMano ? undefined : fields?.archivoAparte;
+  const porTraer = ruta || aparte;
   const [traido, setTraido] = useState(null);
-  const datos = datosDelPdf(fields) || datosDelPdf(traido || {});
+  const datos = enMano || traido;
 
   useEffect(() => {
-    if (!aparte) return undefined;
+    if (!porTraer) return undefined;
     let vigente = true;
-    db.getArchivoDeDocumento(aparte)
-      .then((f) => { if (vigente) setTraido(f); })
+    db.getArchivo({ pdfPath: ruta, archivoAparte: aparte })
+      .then((a) => { if (vigente) setTraido(a); })
       .catch(() => { if (vigente) setFallo("No se pudo traer el archivo. Cierra e inténtalo otra vez."); });
     return () => { vigente = false; };
-  }, [aparte]);
+  }, [porTraer, ruta, aparte]);
 
   // Una data: URL no se puede navegar ni incrustar en algunos navegadores;
   // como blob: sí, y además la descarga sale con nombre de archivo.
   const url = useMemo(() => {
     if (!datos) return null;
+    if (typeof datos !== "string") return URL.createObjectURL(datos);
     if (!datos.startsWith("data:")) return datos;
     try {
       const blob = pdfComoBlob(datos);
@@ -112,7 +116,7 @@ export default function VisorPdf({ fields, titulo, onClose }) {
           background: "#fff", borderRadius: 10, color: T.inkSoft, fontSize: 14,
           padding: 24, textAlign: "center", lineHeight: 1.6,
         }}>
-          {fallo || (aparte && !traido ? "Cargando el archivo…" : "Este documento no tiene ningún PDF adjunto.")}
+          {fallo || (porTraer && !traido ? "Cargando el archivo…" : "Este documento no tiene ningún PDF adjunto.")}
         </div>
       )}
     </div>,

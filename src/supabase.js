@@ -2,11 +2,14 @@ import { createClient } from '@supabase/supabase-js'
 import { buildUser } from './permissions.js'
 import { fecha } from './lib/fechas.js'
 import { tiposDe } from './lib/minuta.js'
+import { almacenDeArchivos } from './lib/almacen.js'
+import { datosDelPdf } from './lib/adjuntos.js'
 
 const SUPABASE_URL = import.meta.env.VITE_SUPABASE_URL || 'https://wxsxtevvxepgjfxphdxt.supabase.co'
 const SUPABASE_KEY = import.meta.env.VITE_SUPABASE_KEY || 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Ind4c3h0ZXZ2eGVwZ2pmeHBoZHh0Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODY4MzQ5NDcsImV4cCI6MjEwMjQxMDk0N30.AlyZM8R9wMCYBaTvYV6QfDSJC5Y5l2m46OZ43P2Im0Y'
 
 export const supabase = createClient(SUPABASE_URL, SUPABASE_KEY)
+const almacen = almacenDeArchivos(supabase)
 
 export const auth = {
   async signIn(email, password) {
@@ -331,8 +334,10 @@ export const db = {
   // documentos, reuniones y reportes. Irreversible: la unica proteccion real
   // esta en la confirmacion de la interfaz, que obliga a escribir el nombre.
   async deleteChild(id) {
-    const { error } = await supabase.from('children').delete().eq('id', id)
-    if (error) throw error
+    await almacen.borrandoCon(async () => {
+      const { error } = await supabase.from('children').delete().eq('id', id)
+      if (error) throw error
+    })
   },
   async updateChild(id, updates) {
     const m = {}
@@ -520,21 +525,28 @@ export const db = {
     if (error) throw error
     return data.fields || {}
   },
+  // El PDF de un documento, este donde este: en Storage (Blob) o, si todavia es
+  // de los de antes, dentro de la fila (data URL).
+  async getArchivo(campos) {
+    const f = campos.archivoAparte ? await this.getArchivoDeDocumento(campos.archivoAparte) : campos
+    return f.pdfPath ? almacen.bajar(f.pdfPath) : datosDelPdf(f)
+  },
   async insertDocument(d) {
     const { error } = await supabase.from('documents').insert({
       id: d.id, child_id: d.childId ?? null, school_id: d.schoolId ?? null,
       student_id: d.studentId ?? null, tutor_id: d.tutorId ?? null,
       type: d.type, title: d.title,
-      date: fecha(d.date), author_id: d.authorId, notes: d.notes, fields: d.fields || {},
+      date: fecha(d.date), author_id: d.authorId, notes: d.notes, fields: await almacen.guardar(d),
     })
     if (error) throw error
   },
   async updateDocument(d) {
+    // Sin el archivo en la mano no se escribe `fields`: lo borraria.
+    const campos = d.fields?.archivoAparte ? {} : { fields: await almacen.guardar(d) }
     const { data, error } = await supabase.from('documents').update({
       child_id: d.childId, type: d.type, title: d.title,
       date: fecha(d.date), author_id: d.authorId, notes: d.notes,
-      // Sin el archivo en la mano no se escribe `fields`: lo borraria.
-      ...(d.fields?.archivoAparte ? {} : { fields: d.fields || {} }),
+      ...campos,
     }).eq('id', d.id).select('id')
     exigirQueTocaraAlgo(data, error, 'el documento')
   },
@@ -585,8 +597,10 @@ export const db = {
     if (error) throw error
   },
   async deleteEstudianteGabinete(id) {
-    const { error } = await supabase.from('gabinete_estudiantes').delete().eq('id', id)
-    if (error) throw error
+    await almacen.borrandoCon(async () => {
+      const { error } = await supabase.from('gabinete_estudiantes').delete().eq('id', id)
+      if (error) throw error
+    })
   },
   // ── Tamizajes ─────────────────────────────────────────────────────────────
   async getTamizajes() {
@@ -625,8 +639,10 @@ export const db = {
     // Las sesiones y documentos del colegio se van con el por cascade. Es
     // deliberado: un colegio sin contrato no deja historial clinico de ningun
     // paciente, solo su propio expediente de gabinete.
-    const { error } = await supabase.from('schools').delete().eq('id', id)
-    if (error) throw error
+    await almacen.borrandoCon(async () => {
+      const { error } = await supabase.from('schools').delete().eq('id', id)
+      if (error) throw error
+    })
   },
   async insertSchool(s) {
     const { error } = await supabase.from('schools').insert({
