@@ -1,7 +1,7 @@
 /**
  * [INPUT]: depende de sumarDias de ./semana.js y de tienePdf de ./adjuntos.js
  * [OUTPUT]: exporta CONFIG_INICIAL, quincenaDe, quincenaVecina, faltaEnSesion, faltaEnEvaluacion,
- *           pendientesDeExpediente, itemsDePlanilla, resumenPorTerapeuta, lineasParaCerrar, dinero, planillaEnCsv
+ *           diaDePago, quincenaAPagar, pendientesDeExpediente, itemsDePlanilla, resumenPorTerapeuta, lineasParaCerrar, dinero, planillaEnCsv
  * [POS]: unico sitio donde se decide que se paga y cuanto. MiQuincena y PlanillaPanel solo pintan lo que sale de aqui.
  * [PROTOCOL]: Actualizar este encabezado al cambiar, luego revisar CLAUDE.md
  */
@@ -35,14 +35,32 @@ export function quincenaVecina(q, paso) {
   return quincenaDe(paso < 0 ? sumarDias(q.desde, -1) : sumarDias(q.hasta, 1));
 }
 
-// ── Qué está completo ───────────────────────────────────────────────────────
-// Una sesion dada esta completa con al menos un objetivo trabajado y una nota.
-export function faltaEnSesion(s) {
-  const falta = [];
-  if (!(s.objectivesWorked || []).length) falta.push("objetivos");
-  if (!(s.observation || "").trim()) falta.push("nota");
-  return falta;
+// Se paga el 15 y el 30. En febrero, el ultimo dia. Lo del 31 pasa a la siguiente.
+export const diaDePago = (q) => q.hasta.replace(/-31$/, "-30");
+
+// La quincena que administracion tiene que pagar hoy.
+export function quincenaAPagar(hoy) {
+  const q = quincenaDe(hoy);
+  return hoy >= diaDePago(q) ? q : quincenaVecina(q, -1);
 }
+
+// ── Qué está completo ───────────────────────────────────────────────────────
+// Una sesion dada esta completa con todas las partes del registro. Si el
+// paciente no vino no hay nada que escribir: la asistencia basta, y se cobra.
+const PARTES_DE_SESION = [
+  ["objetivos", (s) => (s.objectivesWorked || []).length],
+  ["actividades", (s) => (s.activities || []).some((a) => a.trim())],
+  ["nota", (s) => (s.observation || "").trim()],
+  ["recomendaciones", (s) => (s.nextSteps || "").trim()],
+];
+
+export function faltaEnSesion(s) {
+  if (s.attendance === "no_show") return [];
+  return PARTES_DE_SESION.filter(([, esta]) => !esta(s)).map(([nombre]) => nombre);
+}
+
+// Cancelada y reprogramada no se cobran.
+const SE_COBRA = new Set(["asistio", "no_show"]);
 
 const conContenido = (doc) =>
   !!(doc?.notes || "").trim() || tienePdf(doc?.fields) ||
@@ -52,12 +70,9 @@ export function tieneAnamnesis(childId, documents = []) {
   return documents.some((d) => d.childId === childId && d.type === "anamnesis" && conContenido(d));
 }
 
-// Una evaluacion esta completa con su informe (texto o PDF) y la anamnesis llena.
-export function faltaEnEvaluacion(doc, documents = []) {
-  const falta = [];
-  if (!conContenido(doc)) falta.push("informe");
-  if (!tieneAnamnesis(doc.childId, documents)) falta.push("anamnesis");
-  return falta;
+// Una evaluacion esta completa cuando su PDF esta subido en Evaluaciones.
+export function faltaEnEvaluacion(doc) {
+  return tienePdf(doc.fields) ? [] : ["PDF"];
 }
 
 // Lo que se le debe al expediente y no es de una sesion. Se muestra, no se paga.
@@ -75,14 +90,12 @@ const nombreNino = (c) => (c ? `${c.name} ${c.lastName || ""}`.trim() : "Pacient
 
 export const refDe = (tipo, id) => `${tipo}:${id}`;
 
-// Cada sesion asistida y cada evaluacion desde `inicio`, con su monto y estado:
+// Cada sesion cobrable (asistida o no-show) y cada evaluacion desde `inicio`, con su monto y estado:
 //   pagada      — ya salio en una planilla cerrada
 //   excluida    — administracion dijo que no se paga
 //   incompleta  — falta algo por registrar (la terapeuta)
 //   por_cobrar  — completa; falta que administracion confirme el cobro
 //   lista       — completa y cobrada: entra en la proxima planilla
-//
-// Una sesion no asistida no es un concepto: no se cobra, no se paga.
 export function itemsDePlanilla(datos, config = CONFIG_INICIAL) {
   const { sessions = [], documents = [], children = [], cobros = [], lineas = [], personas = [], tiposDeNino = [] } = datos;
   const nino = new Map(children.map((c) => [c.id, c]));
@@ -118,7 +131,7 @@ export function itemsDePlanilla(datos, config = CONFIG_INICIAL) {
   };
 
   const dadas = sessions.filter((s) =>
-    s.specialistId && s.date >= config.inicio && (s.attendance || "asistio") === "asistio");
+    s.specialistId && s.date >= config.inicio && SE_COBRA.has(s.attendance || "asistio"));
   // Dos registros del mismo nino, dia y persona casi siempre son un doble clic.
   const veces = new Map();
   for (const s of dadas) {
@@ -133,11 +146,17 @@ export function itemsDePlanilla(datos, config = CONFIG_INICIAL) {
     const avisos = [];
     if (veces.get(k) > 1) avisos.push("posible duplicada");
     if (diasDeEvaluacion.has(k)) avisos.push("mismo día que una evaluación");
+    if (s.attendance === "no_show") avisos.push("no asistió");
     if (s.modalidad) avisos.push(s.modalidad);
     return armar({ tipo: "sesion", registro: s, specialistId: s.specialistId, fecha: s.date, falta: faltaEnSesion(s), avisos });
   });
-  const deEvaluaciones = evaluaciones.map((d) =>
-    armar({ tipo: "evaluacion", registro: d, specialistId: d.authorId, fecha: d.date, falta: faltaEnEvaluacion(d, documents), avisos: [] }));
+  // Varios archivos de una misma evaluacion no son varias evaluaciones.
+  const cerca = (a, b) => a.id !== b.id && a.childId === b.childId && a.authorId === b.authorId &&
+    a.date <= sumarDias(b.date, 30) && b.date <= sumarDias(a.date, 30);
+  const deEvaluaciones = evaluaciones.map((d) => armar({
+    tipo: "evaluacion", registro: d, specialistId: d.authorId, fecha: d.date, falta: faltaEnEvaluacion(d),
+    avisos: evaluaciones.some((o) => cerca(d, o)) ? ["posible duplicada"] : [],
+  }));
 
   return [...deSesiones, ...deEvaluaciones].sort((a, b) => a.fecha.localeCompare(b.fecha));
 }

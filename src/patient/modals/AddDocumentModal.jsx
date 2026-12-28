@@ -14,7 +14,8 @@ function AddDocumentModal({ type, meta: metaExterna, onClose, onSave }) {
   const [title, setTitle] = useState("");
   const [date, setDate] = useState(TODAY);
   const [notes, setNotes] = useState("");
-  const [mode, setMode] = useState("text"); // "text" | "pdf"
+  // Una evaluacion cuenta cuando se sube su PDF: se abre directamente ahi.
+  const [mode, setMode] = useState(type === "evaluacion" ? "pdf" : "text"); // "text" | "pdf"
   const [pdfFile, setPdfFile] = useState(null);
   const [pdfData, setPdfData] = useState(null);
   const fileRef = useRef();

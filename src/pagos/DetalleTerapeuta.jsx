@@ -43,7 +43,7 @@ export default function DetalleTerapeuta({ fila }) {
           <span style={{ width: 62, color: T.inkSoft }}>{fmtDateShort(i.fecha)}</span>
           <span style={{ flex: "1 1 180px" }}>
             {i.nombreNino}
-            {i.falta.length > 0 && <span style={{ color: T.apoyo }}> · falta {i.falta.join(" y ")}</span>}
+            {i.falta.length > 0 && <span style={{ color: T.apoyo }}> · falta {i.falta.join(", ")}</span>}
             {i.avisos.length > 0 && <span style={{ color: T.proceso }}> · {i.avisos.join(" · ")}</span>}
           </span>
           {i.tipo === "evaluacion" ? <span style={{ width: 110 }}>{TIPOS_COBRO.evaluacion}</span> : (

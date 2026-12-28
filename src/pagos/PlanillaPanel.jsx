@@ -14,7 +14,7 @@ import { useDataStore } from "../store/dataStore.js";
 import { hoyEnPanama } from "../lib/actividad.js";
 import { fmtDate } from "../lib/format.js";
 import {
-  quincenaDe, quincenaVecina, resumenPorTerapeuta, lineasParaCerrar, dinero, planillaEnCsv,
+  quincenaAPagar, quincenaVecina, diaDePago, resumenPorTerapeuta, lineasParaCerrar, dinero, planillaEnCsv,
 } from "../lib/planilla.js";
 import { usePlanilla, usePendientesDeAgenda, montoEstimado, enPlanilla } from "./datos.js";
 import DetalleTerapeuta from "./DetalleTerapeuta.jsx";
@@ -23,8 +23,7 @@ import AjustesPlanilla from "./AjustesPlanilla.jsx";
 export default function PlanillaPanel() {
   const esMovil = useEsMovil();
   const users = useDataStore((s) => s.users);
-  // La quincena que toca pagar es la que acaba de terminar.
-  const [q, setQ] = useState(() => quincenaVecina(quincenaDe(hoyEnPanama()), -1));
+  const [q, setQ] = useState(() => quincenaAPagar(hoyEnPanama()));
   const [abierta, setAbierta] = useState(null);
   const [ajustes, setAjustes] = useState(false);
   const [confirmando, setConfirmando] = useState(null);
@@ -83,7 +82,7 @@ export default function PlanillaPanel() {
     <>
       <PageHeader
         titulo="Planilla"
-        subtitulo={`Quincena del ${fmtDate(q.desde)} al ${fmtDate(q.hasta)}`}
+        subtitulo={`Quincena del ${fmtDate(q.desde)} al ${fmtDate(q.hasta)} · se paga el ${fmtDate(diaDePago(q))}`}
         acciones={
           <>
             <Btn variant="secondary" icon={ChevronLeft} onClick={() => setQ(quincenaVecina(q, -1))}>Anterior</Btn>
@@ -116,7 +115,7 @@ export default function PlanillaPanel() {
                   <Btn onClick={() => setConfirmando("cerrar")}>Cerrar quincena</Btn>
                 )}
               </div>
-              {q.hasta >= hoyEnPanama() && (
+              {diaDePago(q) > hoyEnPanama() && (
                 <div style={{ fontSize: 12, color: T.proceso, marginTop: 10 }}>Esta quincena aún no termina.</div>
               )}
             </Card>

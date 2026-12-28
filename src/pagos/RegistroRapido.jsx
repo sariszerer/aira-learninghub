@@ -1,7 +1,7 @@
 /**
- * [INPUT]: depende de saveSession, updateSession y addObjective de dataStore; de Modal, Chip, Btn y SelectorAsistencia de ../ui
- * [OUTPUT]: exporta RegistroRapido: registra o completa una sesion en tres pasos
- * [POS]: atajo de Mi quincena. No reemplaza a SessionWizard: pide solo lo que hace que la sesion cuente para el pago.
+ * [INPUT]: depende de saveSession, updateSession y addObjective de dataStore; de textoRecomendaciones; de Modal, Chip, Btn y SelectorAsistencia de ../ui
+ * [OUTPUT]: exporta RegistroRapido: registra o completa una sesion en pasos cortos
+ * [POS]: atajo de Mi quincena. No reemplaza a SessionWizard: pide las partes que exige faltaEnSesion, sin fecha ni duracion.
  * [PROTOCOL]: Actualizar este encabezado al cambiar, luego revisar CLAUDE.md
  */
 import React, { useMemo, useState } from "react";
@@ -13,6 +13,7 @@ import { avisar } from "../store/avisosStore.js";
 import { queFalta } from "../lib/validacion.js";
 import { fmtDate } from "../lib/format.js";
 import { nuevoId } from "../lib/identificador.js";
+import { textoRecomendaciones } from "../lib/expediente.js";
 
 export default function RegistroRapido({ child, fecha, sesion, onClose }) {
   const yo = useAuthStore((s) => s.currentUser);
@@ -37,6 +38,9 @@ export default function RegistroRapido({ child, fecha, sesion, onClose }) {
     (sesion?.objectivesWorked?.length ? sesion.objectivesWorked : anterior?.objectivesWorked || []).map((o) => o.objectiveId));
   const [nuevo, setNuevo] = useState("");
   const [nota, setNota] = useState(sesion?.observation || "");
+  const [actividades, setActividades] = useState(() => (sesion?.activities || []).join("\n"));
+  const [casa, setCasa] = useState(sesion?.nextSteps || "");
+  const recomendaciones = textoRecomendaciones(child);
 
   const suyos = objectives.filter((o) => o.childId === child.id && (o.status !== "logrado" || marcados.includes(o.id)));
   const vino = asistencia === "asistio";
@@ -49,10 +53,13 @@ export default function RegistroRapido({ child, fecha, sesion, onClose }) {
     const elegidos = marcados
       .filter((id) => suyos.some((o) => o.id === id))
       .map((id) => ({ objectiveId: id, status: objectives.find((o) => o.id === id)?.status || "proceso" }));
+    const hechas = actividades.split("\n").map((a) => a.trim()).filter(Boolean);
     const falta = queFalta([
       [!!disciplina.trim(), "la terapia"],
       [!vino || elegidos.length > 0 || !!texto, "al menos un objetivo"],
+      [!vino || hechas.length > 0, "lo que hicieron"],
       [!vino || !!nota.trim(), "una nota corta"],
+      [!vino || !!casa.trim(), "la recomendación para casa"],
     ]);
     if (falta) { avisar.error(falta); return; }
     const objectivesWorked = vino ? elegidos : [];
@@ -63,13 +70,16 @@ export default function RegistroRapido({ child, fecha, sesion, onClose }) {
         await addObjective(obj);
         objectivesWorked.push({ objectiveId: obj.id, status: "proceso" });
       }
-      await updateSession({ ...sesion, specialty: disciplina, attendance: asistencia, objectivesWorked, observation: nota.trim() });
+      await updateSession({
+        ...sesion, specialty: disciplina, attendance: asistencia, objectivesWorked, observation: nota.trim(),
+        activities: hechas, nextSteps: casa.trim(),
+      });
     } else {
       await saveSession({
         childId: child.id, specialistId: yo.id, specialty: disciplina, date: fecha, duration: 45,
         attendance: asistencia, objectivesWorked: vino && texto ? [...objectivesWorked, { objectiveId: "new-0", status: "proceso" }] : objectivesWorked,
         _newObjectiveNames: vino && texto ? [texto] : [],
-        activities: [], observation: nota.trim(), nextSteps: "",
+        activities: hechas, observation: nota.trim(), nextSteps: casa.trim(),
       });
     }
     onClose();
@@ -102,14 +112,28 @@ export default function RegistroRapido({ child, fecha, sesion, onClose }) {
                 placeholder={suyos.length ? "Otro objetivo (opcional)" : "Escribe el objetivo de hoy"}
                 style={{ ...estiloCampo, marginTop: 8 }} />
             </Paso>
-            <Paso n="3" titulo="¿Cómo le fue?">
+            <Paso n="3" titulo="¿Qué hicieron?">
+              <textarea value={actividades} onChange={(e) => setActividades(e.target.value)} rows={3}
+                placeholder={"Una actividad por línea"}
+                style={{ ...estiloCampo, resize: "vertical", lineHeight: 1.6 }} />
+            </Paso>
+            <Paso n="4" titulo="¿Cómo le fue?">
               <textarea value={nota} onChange={(e) => setNota(e.target.value)} rows={4}
                 placeholder="Dos líneas bastan. Puedes dictarlas con el micrófono del teclado."
                 style={{ ...estiloCampo, resize: "vertical", lineHeight: 1.6 }} />
             </Paso>
+            <Paso n="5" titulo={recomendaciones.titulo}>
+              <textarea value={casa} onChange={(e) => setCasa(e.target.value)} rows={3}
+                placeholder={recomendaciones.placeholder}
+                style={{ ...estiloCampo, resize: "vertical", lineHeight: 1.6 }} />
+            </Paso>
           </>
         ) : (
-          <div style={{ fontSize: 13, color: T.inkSoft }}>Queda anotado en el expediente. Una sesión que no se dio no entra en tu pago.</div>
+          <div style={{ fontSize: 13, color: T.inkSoft }}>
+            {asistencia === "no_show"
+              ? "Queda anotado. Una inasistencia se cobra y entra en tu pago."
+              : "Queda anotado en el expediente. No entra en tu pago."}
+          </div>
         )}
       </div>
       <div style={{ padding: "14px 20px", borderTop: `1px solid ${T.border}`, display: "flex", justifyContent: "flex-end", gap: 10 }}>

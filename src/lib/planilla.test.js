@@ -1,13 +1,13 @@
 import { describe, it, expect } from 'vitest'
 import {
   CONFIG_INICIAL, quincenaDe, quincenaVecina, faltaEnSesion, faltaEnEvaluacion,
-  pendientesDeExpediente, itemsDePlanilla, resumenPorTerapeuta, lineasParaCerrar, planillaEnCsv,
+  diaDePago, quincenaAPagar, pendientesDeExpediente, itemsDePlanilla, resumenPorTerapeuta, lineasParaCerrar, planillaEnCsv,
 } from './planilla.js'
 
 const CONFIG = { ...CONFIG_INICIAL, inicio: '2027-01-01' }
 const ses = (o) => ({
   id: 's1', childId: 'c1', specialistId: 'u1', date: '2027-01-05', attendance: 'asistio',
-  objectivesWorked: [{ objectiveId: 'o1' }], observation: 'Bien', ...o,
+  objectivesWorked: [{ objectiveId: 'o1' }], activities: ['Masilla'], observation: 'Bien', nextSteps: 'Practicar', ...o,
 })
 const datos = (o) => ({ children: [{ id: 'c1', name: 'Ana', lastName: 'Ruiz' }], sessions: [], documents: [], ...o })
 const uno = (d, config = CONFIG) => itemsDePlanilla(datos(d), config)[0]
@@ -24,13 +24,22 @@ describe('quincenas', () => {
   })
 })
 
+describe('día de pago', () => {
+  it('el 15 y el 30; en febrero el último', () => {
+    expect(diaDePago(quincenaDe('2027-01-20'))).toBe('2027-01-30')
+    expect(diaDePago(quincenaDe('2027-02-20'))).toBe('2027-02-28')
+    expect(quincenaAPagar('2027-01-15').desde).toBe('2027-01-01')
+    expect(quincenaAPagar('2027-01-30').desde).toBe('2027-01-16')
+    expect(quincenaAPagar('2027-02-10').desde).toBe('2027-01-16')
+  })
+})
+
 describe('lo que se paga', () => {
   it('35 % de $55, $60 y $100', () => {
     expect(uno({ sessions: [ses()] }).monto).toBe(19.25)
     expect(uno({ sessions: [ses()], tiposDeNino: [{ childId: 'c1', tipoCobro: 'individual' }] }).monto).toBe(21)
-    const doc = { id: 'd1', childId: 'c1', type: 'evaluacion', authorId: 'u1', date: '2027-01-05', notes: 'Informe' }
-    const anam = { id: 'd2', childId: 'c1', type: 'anamnesis', fields: { isForm: true, motivoConsulta: 'x' } }
-    expect(uno({ documents: [doc, anam] })).toMatchObject({ monto: 35, estado: 'por_cobrar' })
+    const doc = { id: 'd1', childId: 'c1', type: 'evaluacion', authorId: 'u1', date: '2027-01-05', fields: { pdfData: 'data:x' } }
+    expect(uno({ documents: [doc] })).toMatchObject({ monto: 35, estado: 'por_cobrar' })
   })
   it('lo marcado en la sesión manda sobre el tipo del niño', () => {
     const i = uno({ sessions: [ses()], cobros: [{ ref: 'sesion:s1', tipoCobro: 'individual', cobrada: true }] })
@@ -39,8 +48,13 @@ describe('lo que se paga', () => {
   it('una persona puede tener otro porcentaje', () => {
     expect(uno({ sessions: [ses()], personas: [{ userId: 'u1', porcentaje: 40 }] }).monto).toBe(22)
   })
-  it('lo que no asistió no es un concepto', () => {
-    expect(itemsDePlanilla(datos({ sessions: [ses({ attendance: 'no_show' })] }), CONFIG)).toEqual([])
+  it('el no-show se cobra sin escribir nada', () => {
+    const vacia = { attendance: 'no_show', objectivesWorked: [], activities: [], observation: '', nextSteps: '' }
+    expect(uno({ sessions: [ses(vacia)] })).toMatchObject({ monto: 19.25, estado: 'por_cobrar', avisos: ['no asistió'] })
+  })
+  it('cancelada y reprogramada no son conceptos', () => {
+    const sessions = [ses({ attendance: 'cancelo' }), ses({ id: 's2', attendance: 'reprogramada' })]
+    expect(itemsDePlanilla(datos({ sessions }), CONFIG)).toEqual([])
   })
   it('nada anterior al inicio entra', () => {
     expect(itemsDePlanilla(datos({ sessions: [ses({ date: '2026-12-31' })] }), CONFIG)).toEqual([])
@@ -48,10 +62,10 @@ describe('lo que se paga', () => {
 })
 
 describe('estados', () => {
-  it('sin objetivos o sin nota está incompleta, aunque esté cobrada', () => {
-    const i = uno({ sessions: [ses({ observation: '  ', objectivesWorked: [] })], cobros: [{ ref: 'sesion:s1', cobrada: true }] })
+  it('si falta una parte está incompleta, aunque esté cobrada', () => {
+    const i = uno({ sessions: [ses({ observation: '  ', objectivesWorked: [], activities: [], nextSteps: '' })], cobros: [{ ref: 'sesion:s1', cobrada: true }] })
     expect(i.estado).toBe('incompleta')
-    expect(i.falta).toEqual(['objetivos', 'nota'])
+    expect(i.falta).toEqual(['objetivos', 'actividades', 'nota', 'recomendaciones'])
   })
   it('excluida por administración', () => {
     expect(uno({ sessions: [ses()], cobros: [{ ref: 'sesion:s1', excluida: true, cobrada: true }] }).estado).toBe('excluida')
@@ -69,10 +83,14 @@ describe('estados', () => {
 })
 
 describe('completitud', () => {
-  it('la evaluación pide informe y anamnesis', () => {
-    expect(faltaEnEvaluacion({ childId: 'c1', fields: {} }, [])).toEqual(['informe', 'anamnesis'])
-    expect(faltaEnEvaluacion({ childId: 'c1', fields: { pdfData: 'data:x' } },
-      [{ childId: 'c1', type: 'anamnesis', notes: 'ok' }])).toEqual([])
+  it('la evaluación pide su PDF, no basta el texto', () => {
+    expect(faltaEnEvaluacion({ childId: 'c1', notes: 'Informe', fields: {} })).toEqual(['PDF'])
+    expect(faltaEnEvaluacion({ childId: 'c1', fields: { pdfData: 'data:x' } })).toEqual([])
+  })
+  it('dos archivos de la misma evaluación avisan', () => {
+    const doc = (id, date) => ({ id, childId: 'c1', type: 'evaluacion', authorId: 'u1', date, fields: { pdfData: 'data:x' } })
+    const items = itemsDePlanilla(datos({ documents: [doc('d1', '2027-01-05'), doc('d2', '2027-01-09'), doc('d3', '2027-08-01')] }), CONFIG)
+    expect(items.map((i) => i.avisos.length)).toEqual([1, 1, 0])
   })
   it('una anamnesis vacía no cuenta', () => {
     const vacia = [{ childId: 'c1', type: 'anamnesis', fields: { isForm: true, motivoConsulta: '' } }]

@@ -22,6 +22,7 @@ const { useAuthStore } = await import('../store/authStore.js')
 const { usePlanillaStore } = await import('../store/planillaStore.js')
 const MiQuincena = (await import('./MiQuincena.jsx')).default
 const PlanillaPanel = (await import('./PlanillaPanel.jsx')).default
+const DocumentsSection = (await import('../patient/DocumentsSection.jsx')).default
 
 window.matchMedia = () => ({ matches: false, addEventListener() {}, removeEventListener() {} })
 
@@ -29,7 +30,8 @@ const ANA = { id: 'c1', name: 'Ana', lastName: 'Ruiz', status: 'activo', special
 const IDA = { id: 't1', name: 'Ida Mora', role: 'specialist', specialty: 'Terapia Ocupacional', aliasAgenda: [] }
 const sesion = (o) => ({
   id: 's1', childId: 'c1', specialistId: 't1', specialty: 'Terapia Ocupacional', date: '2027-01-05',
-  attendance: 'asistio', objectivesWorked: [{ objectiveId: 'o1', status: 'proceso' }], observation: 'Bien', ...o,
+  attendance: 'asistio', objectivesWorked: [{ objectiveId: 'o1', status: 'proceso' }],
+  activities: ['Masilla'], observation: 'Bien', nextSteps: 'Practicar', ...o,
 })
 const evento = (id, dia) => ({
   id, summary: 'Ana - Ida', start: { dateTime: `${dia}T15:00:00-05:00` }, end: { dateTime: `${dia}T16:00:00-05:00` },
@@ -80,22 +82,25 @@ describe('Mi quincena', () => {
     expect(texto()).toContain('Ana Ruiz')
   })
 
-  it('el pendiente se registra en tres pasos y cuenta', async () => {
+  it('el pendiente se registra con todas sus partes y cuenta', async () => {
     await montar(<MiQuincena />)
     await pulsar(boton('Registrar'))
-    // Los objetivos de la última vez ya vienen marcados: solo falta la nota.
-    const nota = document.body.querySelector('textarea')
+    // Los objetivos de la última vez ya vienen marcados: faltan los tres textos.
+    const campos = document.body.querySelectorAll('textarea')
     const escribir = Object.getOwnPropertyDescriptor(window.HTMLTextAreaElement.prototype, 'value').set
-    await act(async () => { escribir.call(nota, 'Trabajó muy bien'); nota.dispatchEvent(new Event('input', { bubbles: true })) })
+    for (const [i, t] of ['Masilla', 'Trabajó muy bien', 'Practicar'].entries()) {
+      await act(async () => { escribir.call(campos[i], t); campos[i].dispatchEvent(new Event('input', { bubbles: true })) })
+    }
     await pulsar(boton('Guardar'))
     expect(db.insertSession).toHaveBeenCalledWith(expect.objectContaining({
       childId: 'c1', specialistId: 't1', date: '2027-01-07', observation: 'Trabajó muy bien',
+      activities: ['Masilla'], nextSteps: 'Practicar',
       objectivesWorked: [{ objectiveId: 'o1', status: 'proceso' }],
     }))
     expect(texto()).toContain('Estás al día')
   })
 
-  it('sin nota no guarda', async () => {
+  it('sin todas las partes no guarda', async () => {
     await montar(<MiQuincena />)
     await pulsar(boton('Registrar'))
     await pulsar(boton('Guardar'))
@@ -143,5 +148,20 @@ describe('Planilla', () => {
     await pulsar([...document.body.querySelectorAll('b')].find((b) => b.textContent === 'Ida Mora'))
     expect(texto()).toContain('posible duplicada')
     expect(texto()).not.toContain('como cobradas')
+  })
+})
+
+describe('Evaluación escrita como texto', () => {
+  it('se completa adjuntando el PDF al mismo documento', async () => {
+    const guardar = vi.fn()
+    const doc = { id: 'd1', childId: 'c1', type: 'evaluacion', authorId: 't1', date: '2027-01-05', title: 'Evaluación', notes: 'texto', fields: {} }
+    useAuthStore.setState({ currentUser: { ...IDA, permissions: new Set(['document:edit:own']) } })
+    await montar(<DocumentsSection type="evaluacion" documents={[doc]} users={[IDA]} currentUser={useAuthStore.getState().currentUser} onUpdateDocument={guardar} />)
+    const campo = document.body.querySelector('input[type="file"]')
+    Object.defineProperty(campo, 'files', { value: [new File(['%PDF'], 'informe.pdf', { type: 'application/pdf' })] })
+    await act(async () => { campo.dispatchEvent(new Event('change', { bubbles: true })) })
+    await vi.waitFor(() => expect(guardar).toHaveBeenCalledWith(expect.objectContaining({
+      id: 'd1', fields: expect.objectContaining({ pdfName: 'informe.pdf' }),
+    })))
   })
 })

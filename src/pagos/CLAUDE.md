@@ -6,7 +6,7 @@ Las reglas del dinero viven solo en `../lib/planilla.js`; los permisos, en `migr
 
 ## Miembros
 MiQuincena.jsx: ruta /quincena, lo que puede ganar quien esta dentro, pendientes (agenda + incompletas) y expedientes incompletos
-RegistroRapido.jsx: registrar o completar una sesion en tres pasos desde un pendiente
+RegistroRapido.jsx: registrar o completar una sesion desde un pendiente, con las partes que exige la planilla
 AvisoQuincena.jsx: tarjeta del inicio de especialista que lleva a /quincena
 PlanillaPanel.jsx: ruta /planilla (`planilla:manage`), totales por terapeuta, CSV, cerrar y reabrir quincenas
 DetalleTerapeuta.jsx: confirmar cobros, excluir conceptos y cambiar paquete/individual

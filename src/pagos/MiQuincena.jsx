@@ -15,7 +15,7 @@ import { useAuthStore } from "../store/authStore.js";
 import { useDataStore } from "../store/dataStore.js";
 import { hoyEnPanama } from "../lib/actividad.js";
 import { fmtDate, fmtDateShort, contar } from "../lib/format.js";
-import { quincenaDe, quincenaVecina, resumenPorTerapeuta, pendientesDeExpediente, dinero } from "../lib/planilla.js";
+import { quincenaDe, quincenaVecina, diaDePago, resumenPorTerapeuta, pendientesDeExpediente, dinero } from "../lib/planilla.js";
 import { usePlanilla, usePendientesDeAgenda, montoEstimado, enPlanilla } from "./datos.js";
 import RegistroRapido from "./RegistroRapido.jsx";
 
@@ -66,10 +66,10 @@ export default function MiQuincena() {
     })),
     ...resumen.incompletas.map((i) => ({
       clave: i.ref, childId: i.childId, fecha: i.fecha,
-      que: `${i.tipo === "evaluacion" ? "Evaluación: falta" : "Falta"} ${i.falta.join(" y ")}`,
+      que: `${i.tipo === "evaluacion" ? "Evaluación: falta" : "Falta"} ${i.falta.join(", ")}`,
       monto: i.monto, accion: "Completar",
       abrir: i.tipo === "evaluacion"
-        ? () => navigate(`/paciente/${encodeURIComponent(i.childId)}?tab=${i.falta.includes("anamnesis") ? "anamnesis" : "reportes"}`)
+        ? () => navigate(`/paciente/${encodeURIComponent(i.childId)}?tab=reportes`)
         : () => setRegistrando({ childId: i.childId, fecha: i.fecha, sesion: i.registro }),
     })),
   ]
@@ -83,7 +83,7 @@ export default function MiQuincena() {
     <>
       <PageHeader
         titulo="Mi quincena"
-        subtitulo={`Del ${fmtDate(q.desde)} al ${fmtDate(q.hasta)}`}
+        subtitulo={`Del ${fmtDate(q.desde)} al ${fmtDate(q.hasta)} · se paga el ${fmtDate(diaDePago(q))}`}
         acciones={
           <>
             <Btn variant="secondary" icon={ChevronLeft} onClick={() => setQ(quincenaVecina(q, -1))}>Anterior</Btn>
