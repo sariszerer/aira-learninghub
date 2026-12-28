@@ -5,7 +5,8 @@ import { DOC_TYPES } from "../constants.js";
 import { fmtDateShort } from "../lib/format.js";
 import { can } from "../permissions.js";
 import { Btn, Card, EmptyNote, Eyebrow, VisorPdf } from "../ui/index.js";
-import { tienePdf } from "../lib/adjuntos.js";
+import { tienePdf, PESO_MAXIMO_PDF } from "../lib/adjuntos.js";
+import { avisar } from "../store/avisosStore.js";
 
 // `canAdd` llega desde quien la usa y no se decide aqui: cada tab tiene su
 // propio permiso (workplan:create para el plan, document:create para reportes).
@@ -27,6 +28,7 @@ function DocumentsSection({ type, documents, users, onAdd, onUpdateDocument, cur
   // un segundo documento.
   const adjuntar = (d, file) => {
     if (!file) return;
+    if (file.size > PESO_MAXIMO_PDF) { avisar.error("No se pudo adjuntar el PDF", "Pesa más de 25 MB. Comprímelo antes de subirlo."); return; }
     const lector = new FileReader();
     lector.onload = () => onUpdateDocument({ ...d, fields: { ...d.fields, pdfData: lector.result, pdfName: file.name } });
     lector.readAsDataURL(file);

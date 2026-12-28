@@ -18,9 +18,13 @@ export function nombreDelPdf(fields = {}) {
   return fields.pdfName || fields.pdfNombre || "documento.pdf";
 }
 
-// `archivoAparte`: el PDF existe pero la lista no lo trajo (ver db.getDocuments).
+// Tope del bucket `documentos`.
+export const PESO_MAXIMO_PDF = 25 * 1024 * 1024;
+
+// `pdfPath`: vive en Storage (lib/almacen.js). `archivoAparte`: sigue dentro de
+// la fila, pero la lista no lo trajo. En los dos casos hay PDF.
 export function tienePdf(fields) {
-  return !!(datosDelPdf(fields) || fields?.archivoAparte);
+  return !!(datosDelPdf(fields) || fields?.pdfPath || fields?.archivoAparte);
 }
 
 // Convierte la data URL en un Blob.
