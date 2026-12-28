@@ -91,6 +91,9 @@ export default function RegistroRapido({ child, fecha, sesion, onClose }) {
       <div style={{ padding: 20, maxHeight: "68vh", overflowY: "auto", display: "flex", flexDirection: "column", gap: 18 }}>
         <Paso n="1" titulo="¿Vino?">
           <SelectorAsistencia valor={asistencia} onChange={setAsistencia} />
+          <div style={{ fontSize: 12.5, color: T.inkSoft, marginTop: 8 }}>
+            Sin asistir, solo se paga si fue un no show («No asistió»). Cancelada o reprogramada no se paga.
+          </div>
         </Paso>
 
         {disciplinas.length > 1 && (
@@ -131,7 +134,7 @@ export default function RegistroRapido({ child, fecha, sesion, onClose }) {
         ) : (
           <div style={{ fontSize: 13, color: T.inkSoft }}>
             {asistencia === "no_show"
-              ? "Queda anotado. Una inasistencia se cobra y entra en tu pago."
+              ? "Queda anotado como no show: se cobra y entra en tu pago."
               : "Queda anotado en el expediente. No entra en tu pago."}
           </div>
         )}
